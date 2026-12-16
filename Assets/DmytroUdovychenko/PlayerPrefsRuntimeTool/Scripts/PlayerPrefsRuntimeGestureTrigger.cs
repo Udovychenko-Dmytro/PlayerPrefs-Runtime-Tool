@@ -52,6 +52,15 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             s_instance.m_fired = false;
         }
 
+        private void OnDestroy()
+        {
+            // With Domain Reload disabled, the static field outlives the native object.
+            if (ReferenceEquals(s_instance, this))
+            {
+                s_instance = null;
+            }
+        }
+
         private void Update()
         {
             int touchCount = GetActiveTouchCount();

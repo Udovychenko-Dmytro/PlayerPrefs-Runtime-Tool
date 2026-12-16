@@ -10,6 +10,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using NUnit.Framework;
 
@@ -314,6 +315,38 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool.Tests
             }
         }
 #endif
+
+        [Test]
+        public void ReadPreferences_PreservesDatesAndMetadataLikeKeys()
+        {
+            Dictionary<string, object> prefs = PlayerPrefsRuntimeJsonHelper.ReadPreferences(
+                "{\"$id\":\"player\",\"save\":\"2026-12-14T18:00:00Z\"}");
+            Assert.That(prefs["$id"], Is.EqualTo("player"));
+            Assert.That(prefs["save"], Is.EqualTo("2026-12-14T18:00:00Z"));
+        }
+
+        [Test]
+        public void ReadPreferences_DoesNotUseHostJsonSettings()
+        {
+            Func<JsonSerializerSettings> previous = JsonConvert.DefaultSettings;
+            try
+            {
+                JsonConvert.DefaultSettings = () => new JsonSerializerSettings
+                {
+                    FloatParseHandling = FloatParseHandling.Decimal
+                };
+                Dictionary<string, object> values = PlayerPrefsRuntimeJsonHelper.ReadPreferences("{\"volume\":0.5}");
+                PlayerPrefsRuntimeJsonHelper.NormalizeDictionary(values, out bool complete);
+                Assert.That(values["volume"], Is.TypeOf<float>());
+                Assert.That(complete, Is.True);
+                PlayerPrefsRuntimeJsonSerializer.Serialize(values, out List<string> skipped);
+                Assert.That(skipped, Is.Empty);
+            }
+            finally
+            {
+                JsonConvert.DefaultSettings = previous;
+            }
+        }
     }
 }
 #endif

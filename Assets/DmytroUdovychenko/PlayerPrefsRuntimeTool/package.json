@@ -1,0 +1,48 @@
+{
+  "name": "com.dmytroudovychenko.playerprefs-runtime-tool",
+  "version": "3.3.0",
+  "displayName": "PlayerPrefs Runtime Tool",
+  "description": "Retrieve, inspect, edit, export, and import Unity PlayerPrefs at runtime and in the Editor on Android, iOS, Windows, macOS, and WebGL.",
+  "unity": "2022.3",
+  "documentationUrl": "https://github.com/Udovychenko-Dmytro/PlayerPrefs-Runtime-Tool/blob/v3.3.0/README.md",
+  "changelogUrl": "https://github.com/Udovychenko-Dmytro/PlayerPrefs-Runtime-Tool/blob/v3.3.0/CHANGELOG.md",
+  "licensesUrl": "https://github.com/Udovychenko-Dmytro/PlayerPrefs-Runtime-Tool/blob/v3.3.0/LICENSE.md",
+  "dependencies": {
+    "com.unity.nuget.newtonsoft-json": "3.2.1",
+    "com.unity.ugui": "1.0.0"
+  },
+  "keywords": [
+    "playerprefs",
+    "debugging",
+    "runtime",
+    "editor",
+    "utilities"
+  ],
+  "author": {
+    "name": "Dmytro Udovychenko",
+    "url": "https://www.linkedin.com/in/dmytro-udovychenko/"
+  },
+  "files": [
+    "CHANGELOG.md",
+    "CHANGELOG.md.meta",
+    "Demo",
+    "Demo.meta",
+    "Editor",
+    "Editor.meta",
+    "LICENSE.md",
+    "LICENSE.md.meta",
+    "PlayerPrefsRuntime.asmdef",
+    "PlayerPrefsRuntime.asmdef.meta",
+    "PlayerPrefsRuntimeTool.pdf",
+    "PlayerPrefsRuntimeTool.pdf.meta",
+    "Plugins",
+    "Plugins.meta",
+    "README.md",
+    "README.md.meta",
+    "Scripts",
+    "Scripts.meta",
+    "Tests",
+    "Tests.meta",
+    "package.json.meta"
+  ]
+}

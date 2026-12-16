@@ -120,7 +120,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             valueFieldLayout.flexibleHeight = 1f;
             m_valueInputField.onValueChanged.AddListener(OnValueInputChanged);
 
-            Text errorText = PlayerPrefsRuntimeUiFactory.CreateText(PlayerPrefsRuntimeViewConstants.ErrorTextName, contentRoot.transform, 24, FontStyle.Bold, new Color(1f, 0.3f, 0.3f, 1f), TextAnchor.UpperLeft, false, resolvedFont, out m_errorTextObject);
+            Text errorText = PlayerPrefsRuntimeUiFactory.CreateText(PlayerPrefsRuntimeViewConstants.ErrorTextName, contentRoot.transform, 24, FontStyle.Bold, PlayerPrefsRuntimeViewConstants.ErrorColor, TextAnchor.UpperLeft, false, resolvedFont, out m_errorTextObject);
             errorText.horizontalOverflow = HorizontalWrapMode.Wrap;
             errorText.verticalOverflow = VerticalWrapMode.Overflow;
             errorText.text = "";
@@ -148,6 +148,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             cancelButton.onClick.AddListener(Close);
 
             Button saveButton = PlayerPrefsRuntimeUiFactory.CreateActionButton(PlayerPrefsRuntimeViewConstants.SaveButtonName, actions.transform, PlayerPrefsRuntimeViewConstants.SaveLabel, resolvedFont, out _, out GameObject saveLabelGo);
+            PlayerPrefsRuntimeUiFactory.ApplyPrimaryColors(saveButton);
             saveButton.onClick.AddListener(OnSaveClicked);
             m_saveButtonLabel = saveLabelGo.GetComponent<Text>();
 
@@ -158,12 +159,12 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
 
         public void Close()
         {
-            if (m_dialogRoot == null)
+            if (m_dialogRoot != null)
             {
-                return;
+                UnityEngine.Object.Destroy(m_dialogRoot);
             }
 
-            UnityEngine.Object.Destroy(m_dialogRoot);
+            m_onEntryAdded = null;
             m_dialogRoot = null;
             m_keyInputField = null;
             m_valueInputField = null;
@@ -199,40 +200,21 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             foreach (KeyValuePair<string, Button> pair in m_typeButtons)
             {
                 bool selected = string.Equals(pair.Key, m_selectedType, StringComparison.Ordinal);
-                Button button = pair.Value;
-
-                Image image = button.targetGraphic as Image;
-                if (image != null)
-                {
-                    image.color = selected ? PlayerPrefsRuntimeViewConstants.AccentColor : PlayerPrefsRuntimeViewConstants.ControlNormalColor;
-                }
-
-                ColorBlock colors = button.colors;
-                colors.normalColor = selected ? PlayerPrefsRuntimeViewConstants.AccentColor : PlayerPrefsRuntimeViewConstants.ControlNormalColor;
-                colors.highlightedColor = selected ? PlayerPrefsRuntimeViewConstants.AccentColor : PlayerPrefsRuntimeViewConstants.ControlHighlightedColor;
-                colors.pressedColor = selected ? PlayerPrefsRuntimeViewConstants.AccentColor : PlayerPrefsRuntimeViewConstants.ControlPressedColor;
-                button.colors = colors;
-
-                Transform labelTransform = button.transform.Find(PlayerPrefsRuntimeViewConstants.LabelName);
-                Text labelText = labelTransform != null ? labelTransform.GetComponent<Text>() : null;
-                if (labelText != null)
-                {
-                    labelText.color = selected ? PlayerPrefsRuntimeViewConstants.BadgeLabelColor : Color.white;
-                }
+                PlayerPrefsRuntimeUiFactory.ApplyToggleColors(pair.Value, selected);
             }
         }
 
         private void OnSaveClicked()
         {
-            if (m_keyInputField == null || m_valueInputField == null)
+            if (PlayerPrefsRuntime.IsReadOnly || m_keyInputField == null || m_valueInputField == null)
             {
                 return;
             }
 
             string key = m_keyInputField.text ?? string.Empty;
-            if (string.IsNullOrEmpty(key))
+            if (!PlayerPrefsRuntimeWriter.IsValidKey(key))
             {
-                ShowError("Key cannot be empty.");
+                ShowError("Enter a valid key.");
                 return;
             }
 
@@ -279,12 +261,14 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
                 if (m_saveButtonLabel != null)
                 {
                     m_saveButtonLabel.text = PlayerPrefsRuntimeViewConstants.OverwriteLabel;
+                    PlayerPrefsRuntimeUiFactory.ApplyDangerColors(m_saveButtonLabel.GetComponentInParent<Button>());
                 }
 
                 ShowError(string.Format(PlayerPrefsRuntimeViewConstants.KeyExistsWarningFormat, key));
                 return;
             }
 
+            GameObject dialogRoot = m_dialogRoot;
             switch (m_selectedType)
             {
                 case TypeInt32:
@@ -296,6 +280,11 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
                 default:
                     PlayerPrefsRuntimeWriter.SetString(key, (string)typedValue);
                     break;
+            }
+
+            if (m_dialogRoot == null || !ReferenceEquals(m_dialogRoot, dialogRoot))
+            {
+                return;
             }
 
             PlayerPrefsRuntimeEntry entry = new PlayerPrefsRuntimeEntry(key, typedValue);
@@ -322,6 +311,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             if (m_saveButtonLabel != null)
             {
                 m_saveButtonLabel.text = PlayerPrefsRuntimeViewConstants.SaveLabel;
+                PlayerPrefsRuntimeUiFactory.ApplyPrimaryColors(m_saveButtonLabel.GetComponentInParent<Button>());
             }
         }
 

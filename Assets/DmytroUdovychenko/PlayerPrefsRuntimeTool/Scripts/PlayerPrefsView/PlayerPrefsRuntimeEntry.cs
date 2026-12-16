@@ -24,6 +24,27 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
         public string Type { get; }
         public string Value { get; }
 
+        internal string DisplayType => Type == "Int32" ? "Int" : Type == "Single" ? "Float" : Type;
+        internal bool CanEdit => Type == "Int32" || Type == "Single" || Type == "String";
+
+        internal static int CompareValues(PlayerPrefsRuntimeEntry left, PlayerPrefsRuntimeEntry right)
+        {
+            bool leftNumber = left.Type == "Int32" || left.Type == "Single";
+            bool rightNumber = right.Type == "Int32" || right.Type == "Single";
+            if (leftNumber != rightNumber)
+            {
+                return leftNumber ? -1 : 1;
+            }
+
+            if (leftNumber && double.TryParse(left.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double x)
+                && double.TryParse(right.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out double y))
+            {
+                return x.CompareTo(y);
+            }
+
+            return StringComparer.Ordinal.Compare(left.Value, right.Value);
+        }
+
         public PlayerPrefsRuntimeEntry(string name, object rawValue)
         {
             Name = string.IsNullOrEmpty(name) ? "(Unnamed)" : name;

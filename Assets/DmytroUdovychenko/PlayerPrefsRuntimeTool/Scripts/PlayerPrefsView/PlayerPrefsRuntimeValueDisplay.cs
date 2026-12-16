@@ -21,6 +21,21 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
     /// </summary>
     internal static class PlayerPrefsRuntimeValueDisplay
     {
+        internal static string Preview(string text, int length, string suffix)
+        {
+            if (text.Length <= length)
+            {
+                return text;
+            }
+
+            if (length > 0 && char.IsHighSurrogate(text[length - 1]))
+            {
+                length--;
+            }
+
+            return text.Substring(0, length) + suffix;
+        }
+
         /// <summary>
         /// Returns the value for read-mode display: JSON objects/arrays are pretty-printed,
         /// anything else (including invalid JSON) is shown as-is. The result is always capped
@@ -79,7 +94,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
 
             try
             {
-                JToken token = JToken.Parse(rawValue);
+                JToken token = PlayerPrefsRuntimeJsonSerializer.ReadDocument(rawValue);
                 if (token is JObject || token is JArray)
                 {
                     return token.ToString(Formatting.Indented);
@@ -103,6 +118,11 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             if (display.Length <= max)
             {
                 return display;
+            }
+
+            if (char.IsHighSurrogate(display[max - 1]))
+            {
+                max--;
             }
 
             return display.Substring(0, max)

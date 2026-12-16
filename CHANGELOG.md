@@ -3,6 +3,42 @@
 All notable changes to the PlayerPrefsRuntime Tool are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [3.3.0] - Release candidate
+
+### Added
+
+- Read-only inspection through `SetReadOnly(bool)`, the `IsReadOnly` property and the Editor window toggle.
+- `ShowAllPlayerPrefs(filter)`, import confirmation with counts, and `PlayerPrefsRuntimeImportResult.BackupPath`.
+- Editor type filters, numeric sorting, visible-row drawing, full-cell copy and an illustrated PDF manual.
+
+### Changed
+
+- Compact the runtime toolbar and rows. Use matching type colors in both viewers, highlight the edited row in the Editor and show Clear only during a search.
+
+### Fixed
+
+- Read the current macOS preferences domain without truncating large JSON documents. Handle unsupported Apple values and memory failures safely.
+- Reset viewer state and event subscriptions between play sessions before game initialization. Mark read-only exports as potentially incomplete.
+- Prevent stale dialogs from updating a reopened viewer. Keep Unicode key previews intact and reject invalid keys before clearing the Editor form.
+- Omit key names from writer, export, Android and WebGL warnings. Keep the explicit Log All command available.
+
+- Remove keys, values, JSON, file paths and dynamic error details from iOS and macOS system logs.
+- Keep date-like strings intact, reject duplicate JSON properties, and report float overflow or invalid keys.
+- Isolate Apple preference parsing from the host game's JSON converters and number settings.
+- Prevent filtered global deletion in both interfaces. Avoid loading oversized values into hidden edit fields.
+- Display markup literally and stop automatically logging preference values in the C# viewer.
+
+## [3.2.0] - 2026-07-26
+
+### Added
+- **Unity Package Manager distribution** with a package manifest, package-local documentation/license/changelog, a package-only `v3.2.0` Git tag, and a reproducible versioned `.tgz` archive with SHA-256 verification.
+- **Reproducible PDF documentation builder** for the manual shipped in both distribution formats.
+
+### Changed
+- Unified the full-project and UPM release lines so the package includes the latest Viewer, Editor, Windows Registry, and PlayMode-test fixes from `main`.
+- Documented separate release contracts: `3.2.0` for the full-project/`.unitypackage` release and `v3.2.0` for the package-only UPM release.
+- Regenerated the tracked and release `.unitypackage` archives from the complete 3.2.0 source tree.
+
 ## [3.1.0] - 2026-07-25
 
 ### Added

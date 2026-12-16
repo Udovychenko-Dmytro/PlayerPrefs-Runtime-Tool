@@ -121,6 +121,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             gameObject.transform.SetParent(parent, false);
 
             Text text = gameObject.GetComponent<Text>();
+            text.supportRichText = false;
             text.font = font;
             text.fontSize = fontSize;
             text.fontStyle = style;
@@ -148,49 +149,72 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             buttonRT.sizeDelta = new Vector2(0f, 60f);
 
             Image buttonImage = buttonGo.GetComponent<Image>();
-            buttonImage.color = PlayerPrefsRuntimeViewConstants.ControlNormalColor;
+            buttonImage.color = Color.white;
 
             Button button = buttonGo.GetComponent<Button>();
             button.targetGraphic = buttonImage;
 
-            ColorBlock colors = button.colors;
-            colors.normalColor = PlayerPrefsRuntimeViewConstants.ControlNormalColor;
-            colors.highlightedColor = PlayerPrefsRuntimeViewConstants.ControlHighlightedColor;
-            colors.pressedColor = PlayerPrefsRuntimeViewConstants.ControlPressedColor;
-            colors.fadeDuration = 0.1f;
-            button.colors = colors;
+            ApplyControlColors(button);
 
             LayoutElement layout = buttonGo.GetComponent<LayoutElement>();
             layout.flexibleWidth = 1f;
             layout.preferredHeight = 60f;
             layout.minWidth = 0f;
 
-            Text labelText = CreateText(PlayerPrefsRuntimeViewConstants.LabelName, buttonGo.transform, PlayerPrefsRuntimeViewConstants.DialogCloseButtonFontSize, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter, false, font, out textGo);
+            Text labelText = CreateText(PlayerPrefsRuntimeViewConstants.LabelName, buttonGo.transform, PlayerPrefsRuntimeViewConstants.DialogButtonFontSize, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter, false, font, out textGo);
+            StretchWithPadding(labelText.rectTransform, 4f, 2f);
+            labelText.resizeTextForBestFit = true;
+            labelText.resizeTextMinSize = 16;
+            labelText.resizeTextMaxSize = labelText.fontSize;
             labelText.text = label;
 
             return button;
         }
 
-        /// <summary>
-        /// Recolors a button (created via <see cref="CreateActionButton"/>) into the red "danger" family.
-        /// </summary>
+        public static void ApplyControlColors(Button button)
+        {
+            ApplyColors(button, PlayerPrefsRuntimeViewConstants.ControlNormalColor,
+                PlayerPrefsRuntimeViewConstants.ControlHighlightedColor, PlayerPrefsRuntimeViewConstants.ControlPressedColor);
+        }
+
+        public static void ApplyPrimaryColors(Button button)
+        {
+            ApplyColors(button, PlayerPrefsRuntimeViewConstants.PrimaryColor,
+                PlayerPrefsRuntimeViewConstants.PrimaryHighlightedColor, PlayerPrefsRuntimeViewConstants.PrimaryPressedColor);
+        }
+
         public static void ApplyDangerColors(Button button)
         {
-            if (button == null)
+            ApplyColors(button, PlayerPrefsRuntimeViewConstants.DangerColor,
+                PlayerPrefsRuntimeViewConstants.DangerHighlightedColor, PlayerPrefsRuntimeViewConstants.DangerPressedColor);
+        }
+
+        public static void ApplyToggleColors(Button button, bool active)
+        {
+            if (active)
             {
-                return;
+                Color accent = PlayerPrefsRuntimeViewConstants.AccentColor;
+                ApplyColors(button, accent, Color.Lerp(accent, Color.white, 0.18f), Color.Lerp(accent, Color.black, 0.12f));
+            }
+            else
+            {
+                ApplyControlColors(button);
             }
 
-            Image image = button.targetGraphic as Image;
-            if (image != null)
-            {
-                image.color = PlayerPrefsRuntimeViewConstants.CloseButtonNormalColor;
-            }
+            button.GetComponentInChildren<Text>(true).color = active ? PlayerPrefsRuntimeViewConstants.SelectedTextColor : Color.white;
+        }
 
+        private static void ApplyColors(Button button, Color normal, Color highlighted, Color pressed)
+        {
+            // ColorTint multiplies the target graphic, so apply the palette only once.
+            button.targetGraphic.color = Color.white;
             ColorBlock colors = button.colors;
-            colors.normalColor = PlayerPrefsRuntimeViewConstants.CloseButtonNormalColor;
-            colors.highlightedColor = PlayerPrefsRuntimeViewConstants.CloseButtonHighlightedColor;
-            colors.pressedColor = PlayerPrefsRuntimeViewConstants.CloseButtonPressedColor;
+            colors.normalColor = normal;
+            colors.highlightedColor = highlighted;
+            colors.pressedColor = pressed;
+            colors.selectedColor = highlighted;
+            colors.disabledColor = PlayerPrefsRuntimeViewConstants.ControlDisabledColor;
+            colors.fadeDuration = PlayerPrefsRuntimeViewConstants.ControlFadeDuration;
             button.colors = colors;
         }
 
@@ -273,15 +297,15 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             outline.effectColor = PlayerPrefsRuntimeViewConstants.OutlineEffectColor;
             outline.effectDistance = new Vector2(2f, -2f);
 
-            Text placeholderText = CreateText(PlayerPrefsRuntimeViewConstants.PlaceholderName, fieldGo.transform, PlayerPrefsRuntimeViewConstants.DialogValueFontSize, FontStyle.Italic, PlayerPrefsRuntimeViewConstants.PlaceholderTextColor, multiline ? TextAnchor.UpperLeft : TextAnchor.MiddleLeft, false, font, out GameObject placeholderGo);
+            Text placeholderText = CreateText(PlayerPrefsRuntimeViewConstants.PlaceholderName, fieldGo.transform, PlayerPrefsRuntimeViewConstants.DialogValueFontSize, FontStyle.Normal, PlayerPrefsRuntimeViewConstants.SecondaryTextColor, multiline ? TextAnchor.UpperLeft : TextAnchor.MiddleLeft, false, font, out GameObject placeholderGo);
             placeholderText.text = placeholder;
 
             Text inputText = CreateText(PlayerPrefsRuntimeViewConstants.TextComponentName, fieldGo.transform, PlayerPrefsRuntimeViewConstants.DialogValueFontSize, FontStyle.Normal, Color.white, multiline ? TextAnchor.UpperLeft : TextAnchor.MiddleLeft, false, font, out GameObject inputTextGo);
             inputText.horizontalOverflow = HorizontalWrapMode.Wrap;
             inputText.verticalOverflow = VerticalWrapMode.Overflow;
 
-            StretchWithPadding(placeholderGo.GetComponent<RectTransform>(), 10f, 6f);
-            StretchWithPadding(inputTextGo.GetComponent<RectTransform>(), 10f, 6f);
+            StretchWithPadding(placeholderGo.GetComponent<RectTransform>(), 16f, 10f);
+            StretchWithPadding(inputTextGo.GetComponent<RectTransform>(), 16f, 10f);
 
             InputField inputField = fieldGo.GetComponent<InputField>();
             inputField.textComponent = inputText;
@@ -300,7 +324,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
         }
 
         /// <summary>
-        /// Creates the round red close button pinned to the dialog's top-right corner.
+        /// Creates the close button pinned to the dialog's top-right corner.
         /// </summary>
         public static Button CreateDialogCloseButton(Transform dialog, Font font, Action onClick)
         {
@@ -314,25 +338,18 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             closeRT.sizeDelta = new Vector2(64f, 64f);
             closeRT.anchoredPosition = new Vector2(-18f, -18f);
 
-            Image closeImage = closeGo.GetComponent<Image>();
-            closeImage.color = PlayerPrefsRuntimeViewConstants.CloseButtonNormalColor;
-
             Button closeButton = closeGo.GetComponent<Button>();
-            closeButton.targetGraphic = closeImage;
+            closeButton.targetGraphic = closeGo.GetComponent<Image>();
+            ApplyControlColors(closeButton);
             if (onClick != null)
             {
                 closeButton.onClick.AddListener(() => onClick());
             }
 
-            ColorBlock closeColors = closeButton.colors;
-            closeColors.highlightedColor = PlayerPrefsRuntimeViewConstants.CloseButtonHighlightedColor;
-            closeColors.pressedColor = PlayerPrefsRuntimeViewConstants.CloseButtonPressedColor;
-            closeColors.fadeDuration = 0.1f;
-            closeButton.colors = closeColors;
-
             Text closeText = CreateText(PlayerPrefsRuntimeViewConstants.LabelName, closeGo.transform, PlayerPrefsRuntimeViewConstants.DialogCloseButtonFontSize, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter, false, font, out _);
             if (closeText != null)
             {
+                StretchWithPadding(closeText.rectTransform, 0f, 0f);
                 closeText.text = PlayerPrefsRuntimeViewConstants.CloseButtonText;
             }
 

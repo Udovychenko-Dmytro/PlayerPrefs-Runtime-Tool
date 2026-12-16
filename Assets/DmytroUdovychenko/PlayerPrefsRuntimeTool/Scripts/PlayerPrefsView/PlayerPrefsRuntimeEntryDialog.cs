@@ -24,6 +24,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
         private GameObject m_dialogRoot;
         private InputField m_valueInputField;
         private GameObject m_valueTextObject;
+        private Text m_typeText;
         private GameObject m_editButton;
         private GameObject m_saveButton;
         private GameObject m_errorTextObject;
@@ -52,12 +53,12 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             RectTransform contentRT = contentRoot.GetComponent<RectTransform>();
             contentRT.anchorMin = Vector2.zero;
             contentRT.anchorMax = Vector2.one;
-            contentRT.offsetMin = new Vector2(15f, 15f);
-            contentRT.offsetMax = new Vector2(-15f, -30f);
+            contentRT.offsetMin = new Vector2(24f, 24f);
+            contentRT.offsetMax = new Vector2(-24f, -30f);
 
             VerticalLayoutGroup vlg = contentRoot.GetComponent<VerticalLayoutGroup>();
             vlg.childAlignment = TextAnchor.UpperLeft;
-            vlg.spacing = 25f;
+            vlg.spacing = 14f;
             vlg.childControlWidth = true;
             vlg.childForceExpandWidth = true;
             vlg.childControlHeight = true;
@@ -80,29 +81,21 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             {
                 keyText.horizontalOverflow = HorizontalWrapMode.Wrap;
                 keyText.verticalOverflow = VerticalWrapMode.Overflow;
-                keyText.text = $"{entry.Name}";
+                keyText.text = PlayerPrefsRuntimeValueDisplay.Preview(entry.Name, 180, "...");
                 LayoutElement keyLayout = keyText.gameObject.AddComponent<LayoutElement>();
                 keyLayout.preferredHeight = 15f;
                 keyLayout.flexibleHeight = 0;
                 keyLayout.layoutPriority = -1;
             }
 
-            Text typeText = CreateText(PlayerPrefsRuntimeViewConstants.TypeBadgeName, contentRoot.transform, PlayerPrefsRuntimeViewConstants.DialogTypeFontSize, FontStyle.BoldAndItalic, PlayerPrefsRuntimeViewConstants.ValueTextColor, TextAnchor.UpperLeft, false, resolvedFont, out _);
+            Text typeText = CreateText(PlayerPrefsRuntimeViewConstants.TypeBadgeName, contentRoot.transform, PlayerPrefsRuntimeViewConstants.DialogTypeFontSize, FontStyle.Normal, PlayerPrefsRuntimeViewConstants.ValueTextColor, TextAnchor.MiddleLeft, false, resolvedFont, out _);
             if (typeText != null)
             {
-                typeText.text = string.Format(PlayerPrefsRuntimeViewConstants.EntrySizeFormat, entry.Type, PlayerPrefsRuntimeEntry.FormatByteSize(entry.EstimateValueSizeBytes()));
+                m_typeText = typeText;
+                UpdateTypeText();
                 LayoutElement typeLayout = typeText.gameObject.AddComponent<LayoutElement>();
-                typeLayout.preferredHeight = 30f;
+                typeLayout.preferredHeight = 40f;
                 typeLayout.flexibleHeight = 0;
-            }
-
-            Text valueLabel = CreateText(PlayerPrefsRuntimeViewConstants.ValueLabelName, contentRoot.transform, PlayerPrefsRuntimeViewConstants.DialogValueLabelFontSize, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft, false, resolvedFont, out _);
-            if (valueLabel != null)
-            {
-                valueLabel.text = PlayerPrefsRuntimeViewConstants.ValueLabelText;
-                LayoutElement labelLayout = valueLabel.gameObject.AddComponent<LayoutElement>();
-                labelLayout.preferredHeight = 30f;
-                labelLayout.flexibleHeight = 0;
             }
 
             GameObject valueScrollGo = new GameObject(PlayerPrefsRuntimeViewConstants.ValueScrollName, typeof(RectTransform), typeof(Image), typeof(ScrollRect), typeof(LayoutElement));
@@ -116,7 +109,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             valueScrollRT.offsetMax = new Vector2(0f, -135f);
 
             Image valueScrollBg = valueScrollGo.GetComponent<Image>();
-            valueScrollBg.color = PlayerPrefsRuntimeViewConstants.ScrollBackgroundColor;
+            valueScrollBg.color = PlayerPrefsRuntimeViewConstants.SearchFieldColor;
 
             LayoutElement valueScrollLayout = valueScrollGo.GetComponent<LayoutElement>();
             valueScrollLayout.flexibleHeight = 1;
@@ -157,7 +150,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
 
             VerticalLayoutGroup valueVLG = valueContent.GetComponent<VerticalLayoutGroup>();
             valueVLG.childAlignment = TextAnchor.UpperLeft;
-            valueVLG.padding = new RectOffset(4, 4, 4, 4);
+            valueVLG.padding = new RectOffset(14, 14, 12, 12);
             valueVLG.childControlWidth = true;
             valueVLG.childForceExpandWidth = true;
             valueVLG.childControlHeight = true;
@@ -190,12 +183,11 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             inputFieldRT.sizeDelta = new Vector2(0f, 300f);
 
             Image inputFieldImage = inputFieldGo.GetComponent<Image>();
-            inputFieldImage.color = new Color(0.15f, 0.15f, 0.15f, 1f);
+            inputFieldImage.color = PlayerPrefsRuntimeViewConstants.ControlPressedColor;
 
             m_valueInputField = inputFieldGo.GetComponent<InputField>();
             m_valueInputField.lineType = InputField.LineType.MultiLineNewline;
             m_valueInputField.textComponent = CreateText(PlayerPrefsRuntimeViewConstants.TextComponentName, inputFieldGo.transform, PlayerPrefsRuntimeViewConstants.DialogValueFontSize, FontStyle.Normal, Color.white, TextAnchor.UpperLeft, false, resolvedFont, out _);
-            m_valueInputField.text = string.IsNullOrEmpty(entry.Value) ? "" : entry.Value;
             m_valueInputField.onValueChanged.AddListener(OnInputValueChanged);
 
             LayoutElement inputFieldLayout = inputFieldGo.GetComponent<LayoutElement>();
@@ -214,7 +206,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             inputTextComponent.horizontalOverflow = HorizontalWrapMode.Wrap;
             inputTextComponent.verticalOverflow = VerticalWrapMode.Overflow;
 
-            Text errorText = CreateText(PlayerPrefsRuntimeViewConstants.ErrorTextName, valueContent.transform, 24, FontStyle.Bold, new Color(1f, 0.3f, 0.3f, 1f), TextAnchor.UpperLeft, false, resolvedFont, out m_errorTextObject);
+            Text errorText = CreateText(PlayerPrefsRuntimeViewConstants.ErrorTextName, valueContent.transform, 24, FontStyle.Bold, PlayerPrefsRuntimeViewConstants.ErrorColor, TextAnchor.UpperLeft, false, resolvedFont, out m_errorTextObject);
             if (errorText != null)
             {
                 errorText.horizontalOverflow = HorizontalWrapMode.Wrap;
@@ -250,6 +242,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             editButton.onClick.AddListener(ToggleEditMode);
 
             Button saveButton = CreateActionButton(PlayerPrefsRuntimeViewConstants.SaveButtonName, actions.transform, PlayerPrefsRuntimeViewConstants.SaveLabel, resolvedFont, out m_saveButton, out _);
+            PlayerPrefsRuntimeUiFactory.ApplyPrimaryColors(saveButton);
             saveButton.onClick.AddListener(SaveEntry);
             m_saveButton.SetActive(false);
 
@@ -259,15 +252,17 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             Button copyValueButton = CreateActionButton(PlayerPrefsRuntimeViewConstants.CopyValueButtonName, actions.transform, PlayerPrefsRuntimeViewConstants.CopyValueLabel, resolvedFont, out _, out _);
             copyValueButton.onClick.AddListener(CopyCurrentValueToClipboard);
 
-            Button removeButton = CreateActionButton(PlayerPrefsRuntimeViewConstants.RemoveButtonName, actions.transform, PlayerPrefsRuntimeViewConstants.RemoveLabel, resolvedFont, out _, out GameObject removeButtonGoText);
+            Button removeButton = CreateActionButton(PlayerPrefsRuntimeViewConstants.RemoveButtonName, actions.transform, PlayerPrefsRuntimeViewConstants.RemoveLabel, resolvedFont, out _, out _);
             removeButton.onClick.AddListener(() => m_confirmDialog.Show(
                 overlay.transform,
                 resolvedFont,
-                string.Format(PlayerPrefsRuntimeViewConstants.RemoveConfirmTitleFormat, string.IsNullOrEmpty(entry.Name) ? PlayerPrefsRuntimeViewConstants.UnnamedLabel : entry.Name),
+                string.Format(PlayerPrefsRuntimeViewConstants.RemoveConfirmTitleFormat, keyText.text),
                 PlayerPrefsRuntimeViewConstants.RemoveConfirmMessage,
                 PlayerPrefsRuntimeViewConstants.DeleteLabel,
                 () => RemoveEntry(entry, onEntryRemoved)));
-            removeButtonGoText.GetComponent<RectTransform>().sizeDelta = new Vector2(150f, 100f);
+            m_editButton.SetActive(!PlayerPrefsRuntime.IsReadOnly && entry.CanEdit);
+            removeButton.gameObject.SetActive(!PlayerPrefsRuntime.IsReadOnly);
+            PlayerPrefsRuntimeUiFactory.ApplyDangerColors(removeButton);
 
             PlayerPrefsRuntimeUiFactory.CreateDialogCloseButton(dialog.transform, resolvedFont, Close);
 
@@ -276,6 +271,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
 
         public void Close()
         {
+            m_confirmDialog.Close();
             if (m_dialogRoot != null)
             {
                 UnityEngine.Object.Destroy(m_dialogRoot);
@@ -283,6 +279,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
 
             m_dialogRoot = null;
             m_valueInputField = null;
+            m_typeText = null;
             m_valueTextObject = null;
             m_editButton = null;
             m_saveButton = null;
@@ -290,6 +287,13 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             m_isEditMode = false;
             m_currentEntry = default;
             m_onEntryUpdated = null;
+        }
+
+        private void UpdateTypeText()
+        {
+            m_typeText.color = PlayerPrefsRuntimeViewConstants.TypeColor(m_currentEntry.Type);
+            m_typeText.text = string.Format(PlayerPrefsRuntimeViewConstants.EntrySizeFormat,
+                m_currentEntry.DisplayType, PlayerPrefsRuntimeEntry.FormatByteSize(m_currentEntry.EstimateValueSizeBytes()));
         }
 
         private Text CreateText(string name, Transform parent, int fontSize, FontStyle style, Color color, TextAnchor anchor, bool emphasize, Font font, out GameObject gameObject)
@@ -320,16 +324,21 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
 
         private void RemoveEntry(PlayerPrefsRuntimeEntry entry, Action<PlayerPrefsRuntimeEntry> onEntryRemoved)
         {
-            if (string.IsNullOrEmpty(entry.Name))
+            if (PlayerPrefsRuntime.IsReadOnly || string.IsNullOrEmpty(entry.Name))
             {
                 Debug.LogWarning("[PlayerPrefsRuntime] Cannot remove PlayerPref with empty key.");
                 return;
             }
 
+            GameObject dialogRoot = m_dialogRoot;
             PlayerPrefsRuntimeWriter.DeleteKey(entry.Name);
+            if (m_dialogRoot == null || !ReferenceEquals(m_dialogRoot, dialogRoot))
+            {
+                return;
+            }
 
-            onEntryRemoved?.Invoke(entry);
             Close();
+            onEntryRemoved?.Invoke(entry);
         }
 
         private void ToggleEditMode()
@@ -352,6 +361,10 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
 
             if (m_valueInputField != null)
             {
+                if (m_isEditMode)
+                {
+                    m_valueInputField.SetTextWithoutNotify(m_currentEntry.Value ?? string.Empty);
+                }
                 m_valueInputField.gameObject.SetActive(m_isEditMode);
             }
 
@@ -373,7 +386,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
 
         private void SaveEntry()
         {
-            if (m_valueInputField == null)
+            if (PlayerPrefsRuntime.IsReadOnly || !m_isEditMode || m_valueInputField == null)
             {
                 return;
             }
@@ -440,6 +453,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             }
 
             m_currentEntry = updatedEntry;
+            UpdateTypeText();
             if (m_valueTextObject != null)
             {
                 Text valueText = m_valueTextObject.GetComponent<Text>();

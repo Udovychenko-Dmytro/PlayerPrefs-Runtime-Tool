@@ -25,9 +25,22 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
         private const string BackupFileNameFormat = "playerprefs_backup_{0}_{1}.json";
         private const string BackupTimestampFormat = "yyyyMMdd_HHmmss_fff";
 
+        private const string ReadOnlyMessage = "PlayerPrefs Runtime Tool is read-only. No changes were made.";
+
+        private static bool CanWrite()
+        {
+            if (!PlayerPrefsRuntime.IsReadOnly)
+            {
+                return true;
+            }
+
+            Debug.LogWarning("[PlayerPrefsRuntime] " + ReadOnlyMessage);
+            return false;
+        }
+
         internal static void SetInt(string key, int value)
         {
-            if (!ValidateKey(key))
+            if (!CanWrite() || !ValidateKey(key))
             {
                 return;
             }
@@ -39,7 +52,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
 
         internal static void SetFloat(string key, float value)
         {
-            if (!ValidateKey(key))
+            if (!CanWrite() || !ValidateKey(key))
             {
                 return;
             }
@@ -51,7 +64,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
 
         internal static void SetString(string key, string value)
         {
-            if (!ValidateKey(key))
+            if (!CanWrite() || !ValidateKey(key))
             {
                 return;
             }
@@ -63,7 +76,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
 
         internal static void DeleteKey(string key)
         {
-            if (!ValidateKey(key))
+            if (!CanWrite() || !ValidateKey(key))
             {
                 return;
             }
@@ -75,6 +88,11 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
 
         internal static bool DeleteAll()
         {
+            if (!CanWrite())
+            {
+                return false;
+            }
+
             bool isComplete = PlayerPrefsRuntime.TryGetAllPlayerPrefs(out Dictionary<string, object> prefs);
             return DeleteAll(prefs, isComplete);
         }
@@ -86,6 +104,11 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
         /// </summary>
         internal static bool DeleteAll(Dictionary<string, object> prefs, bool isComplete)
         {
+            if (!CanWrite())
+            {
+                return false;
+            }
+
             if (!isComplete || prefs == null)
             {
                 Debug.LogWarning("[PlayerPrefsRuntime] DeleteAll cancelled: the PlayerPrefs snapshot could not be verified as complete.");
@@ -115,8 +138,16 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
 
         internal static string ExportToJson()
         {
-            Dictionary<string, object> prefs = PlayerPrefsRuntime.GetAllPlayerPrefs();
-            return PlayerPrefsRuntimeJsonSerializer.Serialize(prefs);
+            return ExportToJson(out _, out _);
+        }
+
+        internal static string ExportToJson(out int count, out bool complete)
+        {
+            complete = PlayerPrefsRuntime.TryGetAllPlayerPrefs(out Dictionary<string, object> prefs);
+            string json = PlayerPrefsRuntimeJsonSerializer.Serialize(prefs, out List<string> skipped);
+            count = prefs.Count - skipped.Count;
+            complete &= skipped.Count == 0;
+            return json;
         }
 
         internal static PlayerPrefsRuntimeImportResult ImportFromJson(string json)
@@ -127,9 +158,15 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
 
         internal static PlayerPrefsRuntimeImportResult ImportFromJson(string json, out string backupPath)
         {
+            backupPath = null;
+            if (!CanWrite())
+            {
+                return new PlayerPrefsRuntimeImportResult(0,
+                    new[] { new PlayerPrefsRuntimeImportError(string.Empty, ReadOnlyMessage) }, null);
+            }
+
             PlayerPrefsRuntimeParseResult parsed = PlayerPrefsRuntimeJsonSerializer.Parse(json);
             List<PlayerPrefsRuntimeParsedEntry> applied = new List<PlayerPrefsRuntimeParsedEntry>(parsed.Entries.Count);
-            backupPath = null;
 
             if (parsed.Entries.Count > 0)
             {
@@ -200,7 +237,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
                 PlayerPrefsRuntime.RaiseEntryChanged(entry.Key);
             }
 
-            return new PlayerPrefsRuntimeImportResult(applied.Count, parsed.Errors, applied);
+            return new PlayerPrefsRuntimeImportResult(applied.Count, parsed.Errors, applied, backupPath);
         }
 
         /// <summary>
@@ -228,12 +265,11 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
                 string path = Path.Combine(Application.persistentDataPath, fileName);
 
                 File.WriteAllText(path, json);
-                Debug.Log($"[PlayerPrefsRuntime] {reason}: backup saved to {path}");
                 return path;
             }
             catch (Exception exception)
             {
-                Debug.LogWarning($"[PlayerPrefsRuntime] {reason}: failed to write backup ({exception.Message}). Continuing without backup.");
+                Debug.LogWarning($"[PlayerPrefsRuntime] {reason}: failed to write backup ({exception.GetType().Name}).");
                 return null;
             }
         }
@@ -242,7 +278,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
         {
             if (!IsValidKey(key))
             {
-                Debug.LogWarning($"[PlayerPrefsRuntime] Invalid PlayerPrefs key '{key}'. Operation skipped.");
+                Debug.LogWarning("[PlayerPrefsRuntime] Invalid PlayerPrefs key. Operation skipped.");
                 return false;
             }
 
@@ -251,7 +287,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
 
         internal static bool IsValidKey(string key)
         {
-            return !string.IsNullOrEmpty(key);
+            return !string.IsNullOrEmpty(key) && key.IndexOf('\0') < 0;
         }
     }
 }

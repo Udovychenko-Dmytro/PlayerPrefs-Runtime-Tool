@@ -24,10 +24,38 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
         /// <summary>
         /// Version of the PlayerPrefsRuntime Tool package.
         /// </summary>
-        public const string Version = "3.1.0";
+        public const string Version = "3.3.0";
 
         private static IPlayerPrefsRuntimeFetcher s_runtimeFetcher;
         private static PlayerPrefsRuntimeViewer s_viewer;
+
+        /// <summary>True when the tool blocks writing, deleting and importing preferences.</summary>
+        public static bool IsReadOnly { get; private set; }
+
+        /// <summary>
+        /// Controls writes through this tool for the current session. Direct Unity PlayerPrefs
+        /// calls remain independent. Changing modes closes any pending viewer dialogs.
+        /// </summary>
+        public static void SetReadOnly(bool readOnly)
+        {
+            if (IsReadOnly == readOnly)
+            {
+                return;
+            }
+
+            IsReadOnly = readOnly;
+            s_viewer?.RefreshAccess();
+        }
+
+        // The Editor can reuse a managed domain. Reset at the Play Mode boundary,
+        // before the game's SubsystemRegistration handlers set policy and subscribe.
+        internal static void BeginSession()
+        {
+            s_viewer = null;
+            s_runtimeFetcher = null;
+            OnEntryChanged = null;
+            IsReadOnly = false;
+        }
 
         public static bool IsVisible => s_viewer != null && s_viewer.IsVisible;
 
@@ -43,10 +71,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
         /// <returns>Platform-specific PlayerPrefs fetcher implementation</returns>
         private static IPlayerPrefsRuntimeFetcher GetFetcher()
         {
-            Debug.Log("[PlayerPrefsRuntime] Initializing fetcher for current platform");
-
 #if UNITY_EDITOR
-            Debug.Log("[PlayerPrefsRuntime] Running in Unity Editor");
 #if UNITY_EDITOR_WIN
             return new PlayerPrefsRuntimeFetcherWindowsEditor();
 #elif UNITY_EDITOR_OSX
@@ -83,22 +108,33 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             return prefs;
         }
 
+        // A persisted snapshot can lag behind direct, unsaved PlayerPrefs changes.
+        internal static bool TryFlushForRead()
+        {
+            if (IsReadOnly)
+            {
+                return false;
+            }
+
+            try
+            {
+                PlayerPrefs.Save();
+                return true;
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning($"[PlayerPrefsRuntime] Failed to flush PlayerPrefs ({exception.GetType().Name}).");
+                return false;
+            }
+        }
+
         /// <summary>
         /// Retrieves all available entries and reports whether the platform fetcher
         /// proved that the snapshot is complete enough for a destructive operation.
         /// </summary>
         internal static bool TryGetAllPlayerPrefs(out Dictionary<string, object> prefs)
         {
-            bool saveSucceeded = true;
-            try
-            {
-                PlayerPrefs.Save();
-            }
-            catch (Exception exception)
-            {
-                Debug.LogWarning($"[PlayerPrefsRuntime] Failed to flush PlayerPrefs before enumeration: {exception.Message}");
-                saveSucceeded = false;
-            }
+            bool saveSucceeded = TryFlushForRead();
 
             if (s_runtimeFetcher == null)
             {
@@ -140,7 +176,6 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
 
         /// <summary>
         /// Logs all PlayerPrefs key-value pairs to the Unity console.
-        /// Also shows a Canvas with a scrollable list of entries.
         /// </summary>
         public static void LogAllPlayerPrefs()
         {
@@ -158,11 +193,16 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             }
         }
 
+        /// <summary>Opens the viewer without logging preference values to the Console.</summary>
         public static void ShowAllPlayerPrefs()
         {
-            Dictionary<string, object> allPrefs = GetAllPlayerPrefs();
-            LogPlayerPrefs(allPrefs);
+            ShowAllPlayerPrefs(string.Empty);
+        }
 
+        /// <summary>Opens the viewer with an initial search across keys, types and values.</summary>
+        public static void ShowAllPlayerPrefs(string filter)
+        {
+            Dictionary<string, object> allPrefs = GetAllPlayerPrefs();
             if (s_viewer == null)
             {
                 s_viewer = new PlayerPrefsRuntimeViewer();
@@ -173,24 +213,10 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
                 s_viewer.Hide();
             }
 
-            // Check if allPrefs is null or empty before proceeding
-            if (allPrefs == null || allPrefs.Count == 0)
-            {
-                Debug.Log("[PlayerPrefsRuntime] No PlayerPrefs entries to show.");
-
-                // Pass an empty list to ensure the viewer is in a clean state
-                s_viewer.ShowEntries(new List<PlayerPrefsRuntimeEntry>());
-            }
-            else
-            {
-                List<PlayerPrefsRuntimeEntry> entries = allPrefs
-                    .Select(kvp => new PlayerPrefsRuntimeEntry(kvp.Key, kvp.Value))
-                    .ToList();
-
-                s_viewer.ShowEntries(entries);
-
-                Debug.Log($"[PlayerPrefsRuntimeExample] Example completed. Found {allPrefs.Count} PlayerPrefs entries.");
-            }
+            List<PlayerPrefsRuntimeEntry> entries = allPrefs
+                .Select(kvp => new PlayerPrefsRuntimeEntry(kvp.Key, kvp.Value))
+                .ToList();
+            s_viewer.ShowEntries(entries, filter ?? string.Empty);
         }
 
         /// <summary>
@@ -320,7 +346,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
                 }
                 catch (Exception exception)
                 {
-                    Debug.LogWarning($"[PlayerPrefsRuntime] OnEntryChanged handler threw an exception: {exception}");
+                    Debug.LogWarning($"[PlayerPrefsRuntime] OnEntryChanged handler threw an exception ({exception.GetType().Name}).");
                 }
             }
         }

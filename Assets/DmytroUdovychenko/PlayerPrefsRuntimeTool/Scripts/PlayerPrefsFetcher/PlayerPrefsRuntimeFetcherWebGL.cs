@@ -19,7 +19,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
     /// WebGL implementation: Unity persists PlayerPrefs as a binary "UPP" file inside the
     /// Emscripten /idbfs mount (IndexedDB-backed). The virtual file system is readable with
     /// regular System.IO, so no JavaScript plugin is required. The shared retrieval path
-    /// flushes PlayerPrefs before this fetcher reads the file.
+    /// flushes PlayerPrefs unless the tool is read-only.
     /// </summary>
     public sealed class PlayerPrefsRuntimeFetcherWebGL :
         IPlayerPrefsRuntimeFetcher,
@@ -29,14 +29,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
 
         public Dictionary<string, object> GetAllPlayerPrefs()
         {
-            try
-            {
-                PlayerPrefs.Save();
-            }
-            catch (Exception exception)
-            {
-                Debug.LogWarning($"[PlayerPrefsRuntime] Failed to flush PlayerPrefs before WebGL enumeration: {exception.Message}");
-            }
+            PlayerPrefsRuntime.TryFlushForRead();
 
             TryGetAllPlayerPrefs(out Dictionary<string, object> prefs);
             return prefs;
@@ -68,7 +61,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             }
             catch (Exception exception)
             {
-                Debug.LogWarning($"[PlayerPrefsRuntime] Failed to read WebGL PlayerPrefs: {exception.Message}");
+                Debug.LogWarning($"[PlayerPrefsRuntime] Failed to read WebGL PlayerPrefs: {exception.GetType().Name}");
                 return false;
             }
         }

@@ -31,6 +31,13 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool.Editor
         private const string MenuPath = "Tools/PlayerPrefs Runtime Viewer/Export .unitypackage";
         private const string ExportPathArg = "-exportPath";
 
+        [MenuItem(MenuPath, true)]
+        private static bool CanExport()
+        {
+            // A UPM install has no source tree under Assets to export.
+            return AssetDatabase.IsValidFolder(AssetRoot);
+        }
+
         [MenuItem(MenuPath)]
         private static void ExportFromMenu()
         {
@@ -61,6 +68,11 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool.Editor
 
         private static void ExportTo(string path)
         {
+            if (!CanExport())
+            {
+                throw new DirectoryNotFoundException("Export requires the source folder " + AssetRoot);
+            }
+
             string directory = Path.GetDirectoryName(path);
             if (!string.IsNullOrEmpty(directory))
             {

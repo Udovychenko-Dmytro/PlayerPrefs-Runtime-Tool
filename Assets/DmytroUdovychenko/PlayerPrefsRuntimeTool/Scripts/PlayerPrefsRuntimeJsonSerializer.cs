@@ -10,6 +10,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using UnityEngine;
@@ -51,6 +52,20 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
     {
         internal List<PlayerPrefsRuntimeParsedEntry> Entries { get; } = new List<PlayerPrefsRuntimeParsedEntry>();
         internal List<PlayerPrefsRuntimeImportError> Errors { get; } = new List<PlayerPrefsRuntimeImportError>();
+
+        internal string DescribeImport(Func<string, bool> hasKey)
+        {
+            int replacements = 0;
+            foreach (PlayerPrefsRuntimeParsedEntry entry in Entries)
+            {
+                if (hasKey(entry.Key))
+                {
+                    replacements++;
+                }
+            }
+            return $"New keys: {Entries.Count - replacements}    Replacements: {replacements}    Skipped: {Errors.Count}\n"
+                + "A backup will be attempted. Import can continue if the backup fails.";
+        }
     }
 
     /// <summary>
@@ -92,15 +107,19 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
                     object value = prefs[key];
                     JObject entryObject = CreateEntryObject(value);
 
-                    if (entryObject == null)
+                    if (entryObject == null || !PlayerPrefsRuntimeWriter.IsValidKey(key))
                     {
                         skippedKeys.Add(key);
-                        Debug.LogWarning($"[PlayerPrefsRuntime] Export skipped key '{key}': unsupported value type '{value?.GetType().Name ?? "null"}'.");
                         continue;
                     }
 
                     prefsObject[key] = entryObject;
                 }
+            }
+
+            if (skippedKeys.Count > 0)
+            {
+                Debug.LogWarning("[PlayerPrefsRuntime] Some entries were skipped due to invalid keys or unsupported types.");
             }
 
             JObject root = new JObject
@@ -130,7 +149,8 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             JObject root;
             try
             {
-                root = JObject.Parse(json);
+                JToken document = ReadDocument(json);
+                root = document as JObject ?? throw new JsonReaderException("Expected a JSON object.");
             }
             catch (JsonException exception)
             {
@@ -170,6 +190,29 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             }
 
             return result;
+        }
+
+        // A date-looking preference is still a string. Reject duplicate properties before
+        // JObject can silently replace them and ensure a second document cannot be ignored.
+        internal static JToken ReadDocument(string json)
+        {
+            using (JsonTextReader reader = new JsonTextReader(new StringReader(json)))
+            {
+                reader.DateParseHandling = DateParseHandling.None;
+                JToken token = JToken.Load(reader, new JsonLoadSettings
+                {
+                    DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error
+                });
+                while (reader.Read())
+                {
+                    if (reader.TokenType != JsonToken.Comment)
+                    {
+                        throw new JsonReaderException("Unexpected content after JSON document.");
+                    }
+                }
+
+                return token;
+            }
         }
 
         private static bool IsSupportedFlatValue(JToken token)
@@ -227,9 +270,9 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             {
                 string key = property.Name;
 
-                if (string.IsNullOrEmpty(key))
+                if (!PlayerPrefsRuntimeWriter.IsValidKey(key))
                 {
-                    result.Errors.Add(new PlayerPrefsRuntimeImportError(key, "Key is empty."));
+                    result.Errors.Add(new PlayerPrefsRuntimeImportError(key, "Key is empty or contains a null character."));
                     continue;
                 }
 
@@ -273,9 +316,9 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             {
                 string key = property.Name;
 
-                if (string.IsNullOrEmpty(key))
+                if (!PlayerPrefsRuntimeWriter.IsValidKey(key))
                 {
-                    result.Errors.Add(new PlayerPrefsRuntimeImportError(key, "Key is empty."));
+                    result.Errors.Add(new PlayerPrefsRuntimeImportError(key, "Key is empty or contains a null character."));
                     continue;
                 }
 
@@ -335,7 +378,8 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             if (valueToken.Type == JTokenType.String)
             {
                 string raw = valueToken.Value<string>();
-                if (float.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsedFloat))
+                if (float.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out float parsedFloat)
+                    && (!float.IsInfinity(parsedFloat) || raw == "Infinity" || raw == "-Infinity"))
                 {
                     result.Entries.Add(new PlayerPrefsRuntimeParsedEntry(key, PlayerPrefsRuntimeValueType.Single, parsedFloat));
                 }
@@ -356,6 +400,11 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             try
             {
                 floatValue = valueToken.Value<float>();
+                if (float.IsInfinity(floatValue))
+                {
+                    result.Errors.Add(new PlayerPrefsRuntimeImportError(key, "Value is out of Single range."));
+                    return;
+                }
             }
             catch (Exception)
             {

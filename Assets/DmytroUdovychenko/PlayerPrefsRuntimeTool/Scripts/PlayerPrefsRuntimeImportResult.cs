@@ -22,6 +22,10 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
         /// </summary>
         public int ImportedCount { get; }
 
+        /// <summary>Path to the pre-import snapshot, or null if no backup was written.
+        /// Check Errors for warnings about incomplete snapshots.</summary>
+        public string BackupPath { get; }
+
         /// <summary>
         /// Errors collected during parsing and import. Document-level errors (e.g. malformed JSON)
         /// have an empty <see cref="PlayerPrefsRuntimeImportError.Key"/>.
@@ -42,9 +46,11 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
         internal PlayerPrefsRuntimeImportResult(
             int importedCount,
             IReadOnlyList<PlayerPrefsRuntimeImportError> errors,
-            IReadOnlyList<PlayerPrefsRuntimeParsedEntry> appliedEntries)
+            IReadOnlyList<PlayerPrefsRuntimeParsedEntry> appliedEntries,
+            string backupPath = null)
         {
             ImportedCount = importedCount;
+            BackupPath = backupPath;
             Errors = errors ?? Array.Empty<PlayerPrefsRuntimeImportError>();
             AppliedEntries = appliedEntries ?? Array.Empty<PlayerPrefsRuntimeParsedEntry>();
         }

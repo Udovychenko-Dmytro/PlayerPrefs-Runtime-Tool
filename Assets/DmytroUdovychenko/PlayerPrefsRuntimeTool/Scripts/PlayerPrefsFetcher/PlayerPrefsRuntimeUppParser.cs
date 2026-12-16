@@ -62,7 +62,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             string magic = Encoding.ASCII.GetString(data, 0, MagicLength);
             if (!string.Equals(magic, HeaderMagic, StringComparison.Ordinal))
             {
-                Debug.LogWarning($"[PlayerPrefsRuntime] Unexpected PlayerPrefs file magic '{magic}'. Enumeration unavailable.");
+                Debug.LogWarning("[PlayerPrefsRuntime] Unexpected PlayerPrefs file header. Enumeration unavailable.");
                 return false;
             }
 
@@ -176,7 +176,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             bool isUnique = !prefs.ContainsKey(key);
             if (!isUnique)
             {
-                Debug.LogWarning($"[PlayerPrefsRuntime] PlayerPrefs file contains duplicate key '{key}'. Last value retained.");
+                Debug.LogWarning("[PlayerPrefsRuntime] PlayerPrefs file contains a duplicate key. Last value retained.");
             }
 
             prefs[key] = value;

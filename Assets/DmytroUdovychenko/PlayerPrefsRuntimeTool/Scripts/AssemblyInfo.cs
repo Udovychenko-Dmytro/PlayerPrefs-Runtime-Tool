@@ -11,4 +11,5 @@ using System.Runtime.CompilerServices;
 
 [assembly: InternalsVisibleTo("PlayerPrefsRuntime.Tests")]
 [assembly: InternalsVisibleTo("PlayerPrefsRuntime.PlayModeTests")]
+[assembly: InternalsVisibleTo("PlayerPrefsRuntime.Editor")]
 #endif

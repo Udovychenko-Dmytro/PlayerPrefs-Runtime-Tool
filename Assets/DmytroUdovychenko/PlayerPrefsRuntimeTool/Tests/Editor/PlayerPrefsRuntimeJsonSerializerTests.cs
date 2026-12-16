@@ -369,6 +369,54 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool.Tests
             Assert.That(result.Entries.Single().ValueType, Is.EqualTo(PlayerPrefsRuntimeValueType.Single));
             Assert.That(result.Entries.Single().Value, Is.EqualTo(42f));
         }
+
+        [TestCase("2026-12-14T23:05:47Z")]
+        [TestCase("2026-12-14T23:05:47.1234567-05:00")]
+        [TestCase("/Date(1672531200000)/")]
+        public void RoundTrip_DateLikeStringsRetainExactText(string value)
+        {
+            string json = PlayerPrefsRuntimeJsonSerializer.Serialize(new Dictionary<string, object> { ["saved"] = value });
+            PlayerPrefsRuntimeParseResult result = PlayerPrefsRuntimeJsonSerializer.Parse(json);
+            Assert.That(result.Errors, Is.Empty);
+            Assert.That(result.Entries[0].Value, Is.EqualTo(value));
+        }
+
+        [TestCase("{\"a\":1,\"a\":2}")]
+        [TestCase("{\"version\":1,\"prefs\":{\"x\":{\"type\":\"Int32\",\"value\":1,\"value\":2}}}")]
+        [TestCase("{\"a\":1} {\"b\":2}")]
+        public void Parse_AmbiguousDocumentRejectsAllEntries(string json)
+        {
+            PlayerPrefsRuntimeParseResult result = PlayerPrefsRuntimeJsonSerializer.Parse(json);
+            Assert.That(result.Errors, Is.Not.Empty);
+            Assert.That(result.Entries, Is.Empty);
+        }
+
+        [TestCase("{\"bad\":1e50,\"ok\":1}")]
+        [TestCase("{\"bad\\u0000key\":1,\"ok\":1}")]
+        public void Parse_InvalidEntryPreservesValidSibling(string json)
+        {
+            PlayerPrefsRuntimeParseResult result = PlayerPrefsRuntimeJsonSerializer.Parse(json);
+            Assert.That(result.Errors.Count, Is.EqualTo(1));
+            Assert.That(result.Entries.Count, Is.EqualTo(1));
+            Assert.That(result.Entries[0].Key, Is.EqualTo("ok"));
+        }
+
+        [Test]
+        public void Parse_StringFloatRejectsOverflow()
+        {
+            PlayerPrefsRuntimeParseResult result = PlayerPrefsRuntimeJsonSerializer.Parse(
+                "{\"version\":1,\"prefs\":{\"x\":{\"type\":\"Single\",\"value\":\"1e50\"}}}");
+            Assert.That(result.Entries, Is.Empty);
+            Assert.That(result.Errors, Has.Count.EqualTo(1));
+        }
+
+        [Test]
+        public void Serialize_InvalidKeyIsExcludedFromBackup()
+        {
+            PlayerPrefsRuntimeJsonSerializer.Serialize(new Dictionary<string, object> { ["a\0b"] = 3 },
+                out List<string> skipped);
+            Assert.That(skipped, Is.EqualTo(new[] { "a\0b" }));
+        }
     }
 }
 #endif

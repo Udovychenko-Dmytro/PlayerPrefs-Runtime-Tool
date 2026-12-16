@@ -203,6 +203,17 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool.Tests
         {
             Assert.That(PlayerPrefsRuntimeEntry.FormatByteSize(1024L * 1024L + 512L * 1024L), Is.EqualTo("1.5 MB"));
         }
+
+        [Test]
+        public void CompareValues_OrdersNumbersNumericallyAndStringsAsText()
+        {
+            PlayerPrefsRuntimeEntry two = new PlayerPrefsRuntimeEntry("two", 2);
+            PlayerPrefsRuntimeEntry ten = new PlayerPrefsRuntimeEntry("ten", 10f);
+            PlayerPrefsRuntimeEntry text = new PlayerPrefsRuntimeEntry("text", "10");
+            Assert.That(PlayerPrefsRuntimeEntry.CompareValues(two, ten), Is.LessThan(0));
+            Assert.That(PlayerPrefsRuntimeEntry.CompareValues(ten, text), Is.LessThan(0));
+            Assert.That(PlayerPrefsRuntimeEntry.CompareValues(text, new PlayerPrefsRuntimeEntry("b", "2")), Is.LessThan(0));
+        }
     }
 }
 #endif

@@ -20,8 +20,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
     {
         public PlayerPrefsRuntimeRowView Create(
             Transform parent,
-            Font font,
-            Color32 badgeColor)
+            Font font)
         {
             GameObject row = new GameObject(PlayerPrefsRuntimeViewConstants.RowName, typeof(RectTransform), typeof(Image), typeof(HorizontalLayoutGroup));
             row.transform.SetParent(parent, false);
@@ -33,10 +32,8 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             Text nameText = BuildName(row.transform, font);
             Image badgeImage;
             Text badgeLabel;
-            CreateTypeBadge(row.transform, font, badgeColor, out badgeImage, out badgeLabel);
+            CreateTypeBadge(row.transform, font, out badgeImage, out badgeLabel);
             Text valueText = BuildValue(row.transform, font);
-
-            AnimateEntry(row);
 
             PlayerPrefsRuntimeRowView view = row.AddComponent<PlayerPrefsRuntimeRowView>();
             view.Initialize(nameText, valueText, rowImage, badgeImage, badgeLabel, rowButton);
@@ -47,9 +44,6 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             PlayerPrefsRuntimeRowView view,
             PlayerPrefsRuntimeEntry entry,
             bool even,
-            Color32 evenColor,
-            Color32 oddColor,
-            Color32 badgeColor,
             Action<PlayerPrefsRuntimeEntry> onClick)
         {
             if (view == null)
@@ -57,20 +51,14 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
                 return;
             }
 
-            Color baseColor = even ? evenColor : oddColor;
-            if (view.RowImage != null)
-            {
-                view.RowImage.color = baseColor;
-            }
-
-            if (view.BadgeImage != null)
-            {
-                view.BadgeImage.color = badgeColor;
-            }
+            Color baseColor = even ? PlayerPrefsRuntimeViewConstants.RowColorEven : PlayerPrefsRuntimeViewConstants.RowColorOdd;
+            Color typeColor = PlayerPrefsRuntimeViewConstants.TypeColor(entry.Type);
+            view.BadgeImage.color = Color.Lerp(baseColor, typeColor, PlayerPrefsRuntimeViewConstants.BadgeTint);
+            view.BadgeLabel.color = typeColor;
 
             string entryName = entry.Name;
             string entryValue = entry.Value;
-            string entryType = entry.Type;
+            string entryType = entry.DisplayType;
 
             if (view.NameText != null)
             {
@@ -99,14 +87,14 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             rowRT.pivot = new Vector2(0.5f, 1f);
 
             Image image = row.GetComponent<Image>();
-            image.color = Color.clear;
+            image.color = Color.white;
 
             // Row height is fixed and owned by the viewer (virtualized list): children are
             // stretched to the available height and long text clips instead of growing the row.
             HorizontalLayoutGroup hlg = row.GetComponent<HorizontalLayoutGroup>();
             hlg.childAlignment = TextAnchor.MiddleCenter;
             hlg.childControlWidth = true;
-            hlg.childForceExpandWidth = true;
+            hlg.childForceExpandWidth = false;
             hlg.childControlHeight = true;
             hlg.childForceExpandHeight = true;
             hlg.spacing = PlayerPrefsRuntimeViewConstants.RowSpacing;
@@ -118,6 +106,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
                 button = row.AddComponent<Button>();
             }
 
+            button.targetGraphic = image;
             button.transition = Selectable.Transition.None;
 
             rowImage = image;
@@ -157,6 +146,8 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             GameObject go = new GameObject(name, typeof(RectTransform), typeof(Text));
             go.transform.SetParent(parent, false);
             Text text = go.GetComponent<Text>();
+            text.supportRichText = false;
+            text.raycastTarget = false;
             text.font = font;
             text.fontSize = size;
             text.fontStyle = style;
@@ -181,40 +172,32 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
                 return PlayerPrefsRuntimeViewConstants.TextOverflowSuffix;
             }
 
-            return text.Substring(0, maxLength - suffixLength) + PlayerPrefsRuntimeViewConstants.TextOverflowSuffix;
+            return PlayerPrefsRuntimeValueDisplay.Preview(text, maxLength - suffixLength, PlayerPrefsRuntimeViewConstants.TextOverflowSuffix);
         }
 
-        private void CreateTypeBadge(Transform parent, Font font, Color32 badgeColor, out Image badgeImage, out Text badgeLabel)
+        private void CreateTypeBadge(Transform parent, Font font, out Image badgeImage, out Text badgeLabel)
         {
             GameObject badge = new GameObject(PlayerPrefsRuntimeViewConstants.TypeBadgeName, typeof(RectTransform), typeof(Image), typeof(LayoutElement));
             badge.transform.SetParent(parent, false);
             Image badgeImageComponent = badge.GetComponent<Image>();
-            badgeImageComponent.color = badgeColor;
             badgeImageComponent.raycastTarget = false;
 
-            Outline outline = badge.AddComponent<Outline>();
-            outline.effectColor = PlayerPrefsRuntimeViewConstants.BadgeOutlineColor;
-            outline.effectDistance = new Vector2(1f, -1f);
-
             LayoutElement badgeLayout = badge.GetComponent<LayoutElement>();
-            badgeLayout.preferredWidth = PlayerPrefsRuntimeViewConstants.BadgePreferredWidth;
+            badgeLayout.preferredWidth = PlayerPrefsRuntimeViewConstants.BadgeMinWidth;
             badgeLayout.minWidth = PlayerPrefsRuntimeViewConstants.BadgeMinWidth;
             badgeLayout.preferredHeight = PlayerPrefsRuntimeViewConstants.BadgePreferredHeight;
             badgeLayout.minHeight = PlayerPrefsRuntimeViewConstants.BadgeMinHeight;
             badgeLayout.flexibleWidth = 0;
             badgeLayout.flexibleHeight = 0;
 
-            RectTransform badgeRT = badge.GetComponent<RectTransform>();
-            Vector2 middlePosition = new Vector2(0.5f, 0.5f);
-            badgeRT.anchorMin = middlePosition;
-            badgeRT.anchorMax = middlePosition;
-            badgeRT.pivot = middlePosition;
+            Text label = CreateText(PlayerPrefsRuntimeViewConstants.LabelName, badge.transform, PlayerPrefsRuntimeViewConstants.BadgeFontSize, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter, font);
 
-            Text label = CreateText(PlayerPrefsRuntimeViewConstants.LabelName, badge.transform, PlayerPrefsRuntimeViewConstants.BadgeFontSize, FontStyle.Bold, PlayerPrefsRuntimeViewConstants.BadgeLabelColor, TextAnchor.MiddleCenter, font);
-
-            Shadow shadow = label.gameObject.AddComponent<Shadow>();
-            shadow.effectColor = PlayerPrefsRuntimeViewConstants.BadgeShadowColor;
-            shadow.effectDistance = new Vector2(1f, -1f);
+            label.rectTransform.anchorMin = Vector2.zero;
+            label.rectTransform.anchorMax = Vector2.one;
+            label.rectTransform.sizeDelta = Vector2.zero;
+            label.resizeTextForBestFit = true;
+            label.resizeTextMinSize = PlayerPrefsRuntimeViewConstants.HeaderTextResizeMinSize;
+            label.resizeTextMaxSize = PlayerPrefsRuntimeViewConstants.BadgeFontSize;
 
             badgeImage = badgeImageComponent;
             badgeLabel = label;
@@ -229,9 +212,9 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
 
             ColorBlock colors = button.colors;
             colors.normalColor = baseColor;
-            colors.highlightedColor = PlayerPrefsRuntimeViewConstants.RowColorEven;
-            colors.pressedColor = baseColor;
-            colors.selectedColor = baseColor;
+            colors.highlightedColor = Color.Lerp(baseColor, PlayerPrefsRuntimeViewConstants.AccentColor, 0.16f);
+            colors.pressedColor = PlayerPrefsRuntimeViewConstants.ControlPressedColor;
+            colors.selectedColor = colors.highlightedColor;
             colors.disabledColor = baseColor;
             colors.fadeDuration = 0.1f;
 
@@ -239,11 +222,6 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             button.transition = Selectable.Transition.ColorTint;
         }
 
-        private void AnimateEntry(GameObject row)
-        {
-            RectTransform rt = row.GetComponent<RectTransform>();
-            rt.localScale = new Vector2(0.95f, 0.95f);
-        }
     }
 }
 #endif

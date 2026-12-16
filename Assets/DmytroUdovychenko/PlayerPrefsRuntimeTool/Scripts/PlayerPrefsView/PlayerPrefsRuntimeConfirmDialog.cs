@@ -21,7 +21,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
     {
         private GameObject m_dialogRoot;
 
-        public void Show(Transform parent, Font font, string title, string message, string confirmLabel, Action onConfirm)
+        public void Show(Transform parent, Font font, string title, string message, string confirmLabel, Action onConfirm, bool destructive = true)
         {
             if (parent == null)
             {
@@ -33,7 +33,9 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             Font resolvedFont = font != null ? font : PlayerPrefsRuntimeUiFactory.ResolveDefaultFont();
 
             GameObject overlay = PlayerPrefsRuntimeUiFactory.CreateOverlay(PlayerPrefsRuntimeViewConstants.ConfirmOverlayName, parent, Close, 0.85f);
-            GameObject dialog = PlayerPrefsRuntimeUiFactory.CreateDialogPanel(overlay.transform, PlayerPrefsRuntimeViewConstants.ConfirmDialogName, new Vector2(0.15f, 0.32f), new Vector2(0.85f, 0.68f));
+            GameObject dialog = PlayerPrefsRuntimeUiFactory.CreateDialogPanel(overlay.transform, PlayerPrefsRuntimeViewConstants.ConfirmDialogName, new Vector2(0.08f, 0.5f), new Vector2(0.92f, 0.5f));
+            dialog.GetComponent<RectTransform>().SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,
+                PlayerPrefsRuntimeViewConstants.ConfirmPanelHeight);
 
             GameObject contentRoot = new GameObject(PlayerPrefsRuntimeViewConstants.ContentName, typeof(RectTransform), typeof(VerticalLayoutGroup));
             contentRoot.transform.SetParent(dialog.transform, false);
@@ -56,6 +58,9 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             if (titleText != null)
             {
                 titleText.text = title;
+                titleText.resizeTextForBestFit = true;
+                titleText.resizeTextMinSize = PlayerPrefsRuntimeViewConstants.HeaderTextResizeMinSize;
+                titleText.resizeTextMaxSize = PlayerPrefsRuntimeViewConstants.ConfirmTitleFontSize;
                 LayoutElement titleLayout = titleText.gameObject.AddComponent<LayoutElement>();
                 titleLayout.preferredHeight = 44f;
                 titleLayout.flexibleHeight = 0f;
@@ -65,6 +70,9 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             if (messageText != null)
             {
                 messageText.text = message;
+                messageText.resizeTextForBestFit = true;
+                messageText.resizeTextMinSize = PlayerPrefsRuntimeViewConstants.HeaderTextResizeMinSize;
+                messageText.resizeTextMaxSize = PlayerPrefsRuntimeViewConstants.ConfirmMessageFontSize;
                 LayoutElement messageLayout = messageText.gameObject.AddComponent<LayoutElement>();
                 messageLayout.flexibleHeight = 1f;
                 messageLayout.flexibleWidth = 1f;
@@ -89,11 +97,21 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             cancelButton.onClick.AddListener(Close);
 
             Button confirmButton = PlayerPrefsRuntimeUiFactory.CreateActionButton(PlayerPrefsRuntimeViewConstants.ConfirmButtonName, actions.transform, confirmLabel, resolvedFont, out _, out _);
-            PlayerPrefsRuntimeUiFactory.ApplyDangerColors(confirmButton);
+            if (destructive)
+            {
+                PlayerPrefsRuntimeUiFactory.ApplyDangerColors(confirmButton);
+            }
+            else
+            {
+                PlayerPrefsRuntimeUiFactory.ApplyPrimaryColors(confirmButton);
+            }
             confirmButton.onClick.AddListener(() =>
             {
-                Close();
-                onConfirm?.Invoke();
+                if (m_dialogRoot != null && ReferenceEquals(m_dialogRoot, overlay))
+                {
+                    Close();
+                    onConfirm?.Invoke();
+                }
             });
 
             m_dialogRoot = overlay;

@@ -10,6 +10,8 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using System.IO;
+using Newtonsoft.Json;
 
 namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
 {
@@ -20,6 +22,22 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
     internal static class PlayerPrefsRuntimeJsonHelper
     {
         private static readonly UTF8Encoding s_strictUtf8 = new UTF8Encoding(false, true);
+
+        internal static Dictionary<string, object> ReadPreferences(string json)
+        {
+            // CreateDefault and JsonConvert inherit the host game's converters and settings.
+            JsonSerializer serializer = JsonSerializer.Create(new JsonSerializerSettings
+            {
+                CheckAdditionalContent = true,
+                FloatParseHandling = FloatParseHandling.Double,
+                DateParseHandling = DateParseHandling.None,
+                MetadataPropertyHandling = MetadataPropertyHandling.Ignore
+            });
+            using (JsonTextReader reader = new JsonTextReader(new StringReader(json)))
+            {
+                return serializer.Deserialize<Dictionary<string, object>>(reader);
+            }
+        }
 
         /// <summary>
         /// Normalizes a dictionary of PlayerPrefs values to ensure consistent types across platforms.

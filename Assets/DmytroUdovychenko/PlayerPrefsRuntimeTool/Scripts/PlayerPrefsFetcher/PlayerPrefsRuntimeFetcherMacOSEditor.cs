@@ -8,7 +8,6 @@ using System.Diagnostics;
 using UnityDebug = UnityEngine.Debug;
 using System.Globalization;
 using System.Text;
-using Newtonsoft.Json;
 using UnityEngine;
 
 namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
@@ -49,17 +48,13 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
                     return false;
                 }
 
-                UnityDebug.Log($"[PlayerPrefsRuntime] Looking for PlayerPrefs at path: {plistPath}");
-                
                 if (!fileExists)
                 {
-                    UnityDebug.Log($"[PlayerPrefsRuntime] PlayerPrefs plist not found; the store is empty: {plistPath}");
                     return true;
                 }
 
                 if (IsBinaryPlist(plistPath))
                 {
-                    UnityDebug.Log("[PlayerPrefsRuntime] Detected binary plist format");
                     string json = ConvertBinaryPlistToJson(plistPath);
                     
                     if (!string.IsNullOrEmpty(json))
@@ -70,12 +65,11 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
                     return false;
                 }
 
-                UnityDebug.Log("[PlayerPrefsRuntime] Detected XML plist format");
                 return TryParseXmlPlist(plistPath, out prefs);
             }
             catch (Exception e)
             {
-                UnityDebug.LogError($"[PlayerPrefsRuntime] Error fetching PlayerPrefs on macOS editor: {e.Message}\n{e.StackTrace}");
+                UnityDebug.LogError($"[PlayerPrefsRuntime] Error fetching PlayerPrefs on macOS editor: {e.GetType().Name}");
                 return false;
             }
         }
@@ -144,7 +138,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             }
             catch (Exception exception)
             {
-                UnityDebug.LogWarning($"[PlayerPrefsRuntime] Failed to inspect plist path '{path}': {exception.Message}");
+                UnityDebug.LogWarning($"[PlayerPrefsRuntime] Failed to inspect plist path: {exception.GetType().Name}");
                 exists = false;
                 return false;
             }
@@ -168,7 +162,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             }
             catch (Exception e)
             {
-                UnityDebug.LogWarning($"[PlayerPrefsRuntime] Failed to determine plist format: {e.Message}");
+                UnityDebug.LogWarning($"[PlayerPrefsRuntime] Failed to determine plist format: {e.GetType().Name}");
                 return false;
             }
         }
@@ -213,13 +207,13 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
 
                     if (process.ExitCode != 0)
                     {
-                        UnityDebug.LogError($"[PlayerPrefsRuntime] plutil failed with exit code {process.ExitCode}. Error: {error}");
+                        UnityDebug.LogError($"[PlayerPrefsRuntime] plutil failed with exit code {process.ExitCode}.");
                         return string.Empty;
                     }
 
                     if (!string.IsNullOrEmpty(error))
                     {
-                        UnityDebug.LogWarning($"[PlayerPrefsRuntime] plutil reported: {error}");
+                        UnityDebug.LogWarning("[PlayerPrefsRuntime] plutil reported a warning.");
                     }
 
                     return output;
@@ -227,7 +221,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             }
             catch (Exception e)
             {
-                UnityDebug.LogError($"[PlayerPrefsRuntime] Failed to convert plist to JSON: {e.Message}");
+                UnityDebug.LogError($"[PlayerPrefsRuntime] Failed to convert plist to JSON: {e.GetType().Name}");
                 return string.Empty;
             }
         }
@@ -267,7 +261,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             }
             catch (Exception e)
             {
-                UnityDebug.LogError($"[PlayerPrefsRuntime] Failed to parse XML plist: {e.Message}");
+                UnityDebug.LogError($"[PlayerPrefsRuntime] Failed to parse XML plist: {e.GetType().Name}");
                 return false;
             }
         }
@@ -426,16 +420,13 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             try
             {
                 // Ensure proper UTF-8 handling
-                Dictionary<string, object> rawPrefs = JsonConvert.DeserializeObject<Dictionary<string, object>>(json, new JsonSerializerSettings
-                {
-                    StringEscapeHandling = StringEscapeHandling.EscapeNonAscii
-                });
+                Dictionary<string, object> rawPrefs = PlayerPrefsRuntimeJsonHelper.ReadPreferences(json);
                 prefs = PlayerPrefsRuntimeJsonHelper.NormalizeDictionary(rawPrefs, out bool isComplete);
                 return isComplete;
             }
             catch (Exception e)
             {
-                UnityDebug.LogError($"[PlayerPrefsRuntime] Failed to deserialize PlayerPrefs JSON: {e.Message}\nJSON: {json}");
+                UnityDebug.LogError($"[PlayerPrefsRuntime] Failed to deserialize PlayerPrefs JSON: {e.GetType().Name}");
                 return false;
             }
         }

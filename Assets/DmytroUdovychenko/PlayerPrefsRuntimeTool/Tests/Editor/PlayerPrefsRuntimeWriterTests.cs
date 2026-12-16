@@ -294,7 +294,9 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool.Tests
 
                 Assert.That(result, Is.Not.Null);
                 Assert.That(backupPath, Is.Not.Null.And.Not.Empty);
+                Assert.That(result.BackupPath, Is.EqualTo(backupPath));
                 Assert.That(File.Exists(backupPath), Is.True);
+                Assert.That(PlayerPrefsRuntimeJsonSerializer.Parse(File.ReadAllText(backupPath)).Errors, Is.Empty);
                 Assert.That(result.ImportedCount, Is.EqualTo(3));
                 Assert.That(result.HasErrors, Is.False);
                 Assert.That(PlayerPrefs.GetInt(intKey), Is.EqualTo(42));
@@ -309,6 +311,128 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool.Tests
                     File.Delete(backupPath);
                 }
             }
+        }
+
+        [Test]
+        public void ReadOnly_BlocksWritesDeletesAndImportWithoutNotificationsOrBackup()
+        {
+            string key = Key("read_only");
+            PlayerPrefs.SetInt(key, 3);
+            bool previous = PlayerPrefsRuntime.IsReadOnly;
+            try
+            {
+                PlayerPrefsRuntime.SetReadOnly(true);
+                List<string> events = CaptureEvents(() =>
+                {
+                    PlayerPrefsRuntime.SetFloat(key, 1f);
+                    PlayerPrefsRuntime.SetInt(key, 99);
+                    PlayerPrefsRuntime.SetString(key, "bad");
+                    PlayerPrefsRuntime.DeleteKey(key);
+                    // Even a verified empty store must report the write restriction.
+                    Assert.That(PlayerPrefsRuntimeWriter.DeleteAll(new Dictionary<string, object>(), true), Is.False);
+                    PlayerPrefsRuntimeImportResult result = PlayerPrefsRuntime.ImportFromJson("{\"" + key + "\":42}");
+                    Assert.That(result.ImportedCount, Is.Zero);
+                    Assert.That(result.BackupPath, Is.Null);
+                    Assert.That(result.HasErrors, Is.True);
+                });
+                Assert.That(events, Is.Empty);
+                Assert.That(PlayerPrefs.GetInt(key), Is.EqualTo(3));
+                PlayerPrefsRuntime.SetReadOnly(false);
+                PlayerPrefsRuntime.SetInt(key, 7);
+                Assert.That(PlayerPrefs.GetInt(key), Is.EqualTo(7));
+            }
+            finally
+            {
+                PlayerPrefsRuntime.SetReadOnly(previous);
+            }
+        }
+
+        [Test]
+        public void BeginSession_ResetsReadOnlyIfDomainWasReused()
+        {
+            bool previous = PlayerPrefsRuntime.IsReadOnly;
+            try
+            {
+                PlayerPrefsRuntime.SetReadOnly(true);
+                PlayerPrefsRuntime.BeginSession();
+                Assert.That(PlayerPrefsRuntime.IsReadOnly, Is.False);
+            }
+            finally
+            {
+                PlayerPrefsRuntime.SetReadOnly(previous);
+            }
+        }
+
+        [Test]
+        public void BeginSession_PreviousSessionHandlersAreDiscarded()
+        {
+            int oldCalls = 0;
+            int currentCalls = 0;
+            Action<string> old = key => oldCalls++;
+            Action<string> current = key => currentCalls++;
+            try
+            {
+                PlayerPrefsRuntime.OnEntryChanged += old;
+                PlayerPrefsRuntime.BeginSession();
+                PlayerPrefsRuntime.OnEntryChanged += current;
+                PlayerPrefsRuntime.RaiseEntryChanged("test");
+                Assert.That(oldCalls, Is.Zero);
+                Assert.That(currentCalls, Is.EqualTo(1));
+            }
+            finally
+            {
+                PlayerPrefsRuntime.OnEntryChanged -= old;
+                PlayerPrefsRuntime.OnEntryChanged -= current;
+            }
+        }
+
+        [Test]
+        public void BeginSession_CannotOverrideGameInitialization()
+        {
+            System.Reflection.MethodInfo initialize = typeof(PlayerPrefsRuntime).GetMethod(
+                "BeginSession", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            Assert.That(initialize, Is.Not.Null);
+            Assert.That(initialize.IsDefined(typeof(RuntimeInitializeOnLoadMethodAttribute), false), Is.False);
+        }
+
+        [Test]
+        public void ReadOnly_ExportDoesNotPromiseAFlushedSnapshot()
+        {
+            bool previous = PlayerPrefsRuntime.IsReadOnly;
+            try
+            {
+                PlayerPrefsRuntime.SetReadOnly(true);
+                string json = PlayerPrefsRuntimeWriter.ExportToJson(out int count, out bool complete);
+                Assert.That(complete, Is.False);
+                Assert.That(PlayerPrefsRuntimeJsonSerializer.Parse(json).Entries.Count, Is.EqualTo(count));
+            }
+            finally
+            {
+                PlayerPrefsRuntime.SetReadOnly(previous);
+            }
+        }
+
+        [Test]
+        public void AutomaticDiagnostics_NeverPrintInvalidOrSkippedKeysOrHandlerData()
+        {
+            string marker = "__pprt_sensitive_" + Guid.NewGuid().ToString("N");
+            bool leaked = false;
+            Application.LogCallback observer = (line, trace, kind) => leaked |= line.Contains(marker);
+            Action<string> throwing = key => throw new InvalidOperationException(marker);
+            Application.logMessageReceived += observer;
+            PlayerPrefsRuntime.OnEntryChanged += throwing;
+            try
+            {
+                PlayerPrefsRuntimeWriter.SetString(marker + "\0key", marker);
+                PlayerPrefsRuntimeJsonSerializer.Serialize(new Dictionary<string, object> { [marker] = new byte[1] });
+                PlayerPrefsRuntime.RaiseEntryChanged("test");
+            }
+            finally
+            {
+                PlayerPrefsRuntime.OnEntryChanged -= throwing;
+                Application.logMessageReceived -= observer;
+            }
+            Assert.That(leaked, Is.False);
         }
     }
 }

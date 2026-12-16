@@ -26,6 +26,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
         private ScrollRect m_scrollRect;
         private RectTransform m_viewportRect;
         private InputField m_searchInputField;
+        private RectTransform m_clearButton;
         private Text m_subtitleText;
         private Text m_sortModeLabel;
         private Font m_defaultFont;
@@ -35,6 +36,10 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
         private GameObject m_actionBar;
         private GameObject m_filterBar;
         private Button m_toolsToggleButton;
+        private Button m_addButton;
+        private Button m_importButton;
+        private Button m_deleteAllButton;
+        private Text m_emptyState;
         private PlayerPrefsRuntimeCoroutineHost m_coroutineHost;
         private bool m_toolsExpanded;
 
@@ -88,6 +93,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             m_scrollRect = null;
             m_viewportRect = null;
             m_searchInputField = null;
+            m_clearButton = null;
             m_subtitleText = null;
             m_sortModeLabel = null;
             m_headerRect = null;
@@ -105,7 +111,36 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             if (m_searchInputField == null)
                 return;
 
-            m_searchInputField.text = text ?? string.Empty;
+            m_searchInputField.SetTextWithoutNotify(text ?? string.Empty);
+            UpdateClearButton();
+        }
+
+        private void UpdateClearButton()
+        {
+            bool hasQuery = !string.IsNullOrEmpty(m_searchInputField.text);
+            m_clearButton.gameObject.SetActive(hasQuery);
+            float gap = PlayerPrefsRuntimeViewConstants.SearchSideGap;
+            RectTransform field = (RectTransform)m_searchInputField.transform;
+            field.offsetMax = new Vector2(m_clearButton.anchoredPosition.x
+                - (hasQuery ? PlayerPrefsRuntimeViewConstants.ClearButtonWidth + gap : 0f), 0f);
+        }
+
+        public void UpdateActions(bool hasEntries, bool filtered)
+        {
+            bool writable = !PlayerPrefsRuntime.IsReadOnly;
+            m_addButton.gameObject.SetActive(writable);
+            m_importButton.gameObject.SetActive(writable);
+            m_deleteAllButton.gameObject.SetActive(writable);
+            // Global deletion would include hidden entries. Require an unfiltered list.
+            m_deleteAllButton.interactable = hasEntries && !filtered;
+            m_deleteAllButton.GetComponentInChildren<Text>(true).color = m_deleteAllButton.interactable
+                ? Color.white : PlayerPrefsRuntimeViewConstants.SecondaryTextColor;
+        }
+
+        public void UpdateEmptyState(bool empty, bool filtered)
+        {
+            m_emptyState.gameObject.SetActive(empty);
+            m_emptyState.text = filtered ? "No matches. Clear search or type filters." : "No PlayerPrefs entries.";
         }
 
         public Coroutine StartCoroutine(System.Collections.IEnumerator routine)
@@ -183,7 +218,10 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
                     -(headerHeight + PlayerPrefsRuntimeViewConstants.ScrollAreaTopGap));
             }
 
-            ApplyToggleColors(m_toolsToggleButton, m_toolsExpanded);
+            if (m_toolsToggleButton != null)
+            {
+                PlayerPrefsRuntimeUiFactory.ApplyToggleColors(m_toolsToggleButton, m_toolsExpanded);
+            }
         }
 
         // Every call builds a brand-new Canvas: Destroy() tears the previous one down, and an
@@ -330,29 +368,22 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             CreateActionBar(header.transform);
             CreateFilterBar(header.transform);
 
-            Text titleText = CreateText(PlayerPrefsRuntimeViewConstants.TitleName, header.transform, PlayerPrefsRuntimeViewConstants.ViewerTitleFontSize, FontStyle.Bold, Color.white, TextAnchor.MiddleRight, true, out _);
+            Text titleText = CreateText(PlayerPrefsRuntimeViewConstants.TitleName, header.transform, PlayerPrefsRuntimeViewConstants.ViewerTitleFontSize, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft, false, out _);
             if (titleText != null)
             {
                 titleText.text = PlayerPrefsRuntimeViewConstants.ToolName;
             }
 
-            Text subtitle = CreateText(PlayerPrefsRuntimeViewConstants.SubtitleName, header.transform, PlayerPrefsRuntimeViewConstants.ViewerSubtitleFontSize, FontStyle.Normal, PlayerPrefsRuntimeViewConstants.ValueTextColor, TextAnchor.MiddleLeft, true, out _);
+            Text subtitle = CreateText(PlayerPrefsRuntimeViewConstants.SubtitleName, header.transform, PlayerPrefsRuntimeViewConstants.ViewerSubtitleFontSize, FontStyle.Normal, PlayerPrefsRuntimeViewConstants.SecondaryTextColor, TextAnchor.MiddleRight, false, out _);
             if (subtitle != null)
             {
                 m_subtitleText = subtitle;
             }
 
-            ConfigureHeaderTextLayout(header.transform);
-
-            GameObject accent = new GameObject(PlayerPrefsRuntimeViewConstants.AccentBarName, typeof(RectTransform), typeof(Image));
-            accent.transform.SetParent(header.transform, false);
-            RectTransform accentRT = (RectTransform)accent.transform;
-            accentRT.anchorMin = new Vector2(0, 0);
-            accentRT.anchorMax = new Vector2(1, 0);
-            accentRT.pivot = new Vector2(0.5f, 0);
-            accentRT.sizeDelta = new Vector2(0f, PlayerPrefsRuntimeViewConstants.AccentBarHeight);
-            accentRT.anchoredPosition = new Vector2(0f, -PlayerPrefsRuntimeViewConstants.AccentBarHeight * 0.5f);
-            accent.GetComponent<Image>().color = PlayerPrefsRuntimeViewConstants.AccentColor;
+            ConfigureHeaderText(titleText, 0f, PlayerPrefsRuntimeViewConstants.HeaderTitleAnchorMaxX,
+                PlayerPrefsRuntimeViewConstants.HeaderTextOuterInset, PlayerPrefsRuntimeViewConstants.HeaderTextInnerInset);
+            ConfigureHeaderText(subtitle, PlayerPrefsRuntimeViewConstants.HeaderSubtitleAnchorMinX, 1f,
+                PlayerPrefsRuntimeViewConstants.HeaderTextInnerInset, PlayerPrefsRuntimeViewConstants.HeaderTextOuterInset);
         }
 
         private void CreateActionBar(Transform header)
@@ -369,32 +400,31 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
 
             RectTransform actionBarRT = actionBar.GetComponent<RectTransform>();
             actionBarRT.anchorMin = new Vector2(0f, 1f);
-            actionBarRT.anchorMax = new Vector2(1f, 1f);
+            actionBarRT.anchorMax = new Vector2(PlayerPrefsRuntimeViewConstants.ActionBarSplit, 1f);
             actionBarRT.pivot = new Vector2(0.5f, 1f);
             actionBarRT.offsetMin = new Vector2(PlayerPrefsRuntimeViewConstants.HeaderBarLeftInset, -(PlayerPrefsRuntimeViewConstants.ActionBarTopOffset + PlayerPrefsRuntimeViewConstants.ActionBarHeight));
-            actionBarRT.offsetMax = new Vector2(-PlayerPrefsRuntimeViewConstants.HeaderBarRightInset, -PlayerPrefsRuntimeViewConstants.ActionBarTopOffset);
+            actionBarRT.offsetMax = new Vector2(-PlayerPrefsRuntimeViewConstants.ActionGroupInset, -PlayerPrefsRuntimeViewConstants.ActionBarTopOffset);
 
             HorizontalLayoutGroup layoutGroup = actionBar.GetComponent<HorizontalLayoutGroup>();
             layoutGroup.spacing = PlayerPrefsRuntimeViewConstants.ActionBarSpacing;
             layoutGroup.childAlignment = TextAnchor.MiddleCenter;
             layoutGroup.childControlWidth = true;
             layoutGroup.childControlHeight = true;
-            layoutGroup.childForceExpandWidth = true;
+            layoutGroup.childForceExpandWidth = false;
             layoutGroup.childForceExpandHeight = true;
 
-            CreateToolbarButton(PlayerPrefsRuntimeViewConstants.AddButtonName, actionBar.transform, PlayerPrefsRuntimeViewConstants.AddButtonLabel, HandleAddClicked, false);
-            CreateToolbarButton(PlayerPrefsRuntimeViewConstants.DeleteAllButtonName, actionBar.transform, PlayerPrefsRuntimeViewConstants.DeleteAllButtonLabel, HandleDeleteAllClicked, true);
+            m_addButton = CreateToolbarButton(PlayerPrefsRuntimeViewConstants.AddButtonName, actionBar.transform, PlayerPrefsRuntimeViewConstants.AddButtonLabel, HandleAddClicked, false);
             CreateToolbarButton(PlayerPrefsRuntimeViewConstants.ExportButtonName, actionBar.transform, PlayerPrefsRuntimeViewConstants.ExportButtonLabel, HandleExportClicked, false);
-            CreateToolbarButton(PlayerPrefsRuntimeViewConstants.ImportButtonName, actionBar.transform, PlayerPrefsRuntimeViewConstants.ImportButtonLabel, HandleImportClicked, false);
+            m_importButton = CreateToolbarButton(PlayerPrefsRuntimeViewConstants.ImportButtonName, actionBar.transform, PlayerPrefsRuntimeViewConstants.ImportButtonLabel, HandleImportClicked, false);
+            m_deleteAllButton = CreateToolbarButton(PlayerPrefsRuntimeViewConstants.DeleteAllButtonName, actionBar.transform, PlayerPrefsRuntimeViewConstants.DeleteAllButtonLabel, HandleDeleteAllClicked, true);
         }
 
-        private void CreateToolbarButton(string name, Transform parent, string label, UnityEngine.Events.UnityAction onClick, bool danger)
+        private Button CreateToolbarButton(string name, Transform parent, string label, UnityEngine.Events.UnityAction onClick, bool danger)
         {
             GameObject buttonGo = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
             buttonGo.transform.SetParent(parent, false);
 
             Image buttonImage = buttonGo.GetComponent<Image>();
-            buttonImage.color = PlayerPrefsRuntimeViewConstants.ControlNormalColor;
 
             Outline outline = buttonGo.AddComponent<Outline>();
             outline.effectColor = PlayerPrefsRuntimeViewConstants.OutlineEffectColor;
@@ -404,27 +434,29 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             button.targetGraphic = buttonImage;
             button.onClick.AddListener(onClick);
 
-            ColorBlock colors = button.colors;
-            colors.normalColor = PlayerPrefsRuntimeViewConstants.ControlNormalColor;
-            colors.highlightedColor = PlayerPrefsRuntimeViewConstants.ControlHighlightedColor;
-            colors.pressedColor = PlayerPrefsRuntimeViewConstants.ControlPressedColor;
-            colors.fadeDuration = PlayerPrefsRuntimeViewConstants.ControlFadeDuration;
-            button.colors = colors;
-
             if (danger)
             {
                 PlayerPrefsRuntimeUiFactory.ApplyDangerColors(button);
             }
+            else
+            {
+                PlayerPrefsRuntimeUiFactory.ApplyControlColors(button);
+            }
 
             LayoutElement layout = buttonGo.GetComponent<LayoutElement>();
             layout.flexibleWidth = 1f;
+            layout.preferredWidth = danger ? PlayerPrefsRuntimeViewConstants.DeleteExtraWidth : 0f;
             layout.minWidth = 0f;
 
             Text labelText = CreateText(PlayerPrefsRuntimeViewConstants.LabelName, buttonGo.transform, PlayerPrefsRuntimeViewConstants.ActionBarButtonFontSize, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter, false, out _);
             if (labelText != null)
             {
+                Stretch(labelText.rectTransform);
+                ApplyHeaderTextBestFit(labelText, labelText.fontSize);
                 labelText.text = label;
             }
+
+            return button;
         }
 
         private void CreateFilterBar(Transform header)
@@ -440,18 +472,18 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             m_filterBar = filterBar;
 
             RectTransform filterBarRT = filterBar.GetComponent<RectTransform>();
-            filterBarRT.anchorMin = new Vector2(0f, 1f);
+            filterBarRT.anchorMin = new Vector2(PlayerPrefsRuntimeViewConstants.ActionBarSplit, 1f);
             filterBarRT.anchorMax = new Vector2(1f, 1f);
             filterBarRT.pivot = new Vector2(0.5f, 1f);
-            filterBarRT.offsetMin = new Vector2(PlayerPrefsRuntimeViewConstants.HeaderBarLeftInset, -(PlayerPrefsRuntimeViewConstants.FilterBarTopOffset + PlayerPrefsRuntimeViewConstants.FilterBarHeight));
-            filterBarRT.offsetMax = new Vector2(-PlayerPrefsRuntimeViewConstants.HeaderBarRightInset, -PlayerPrefsRuntimeViewConstants.FilterBarTopOffset);
+            filterBarRT.offsetMin = new Vector2(PlayerPrefsRuntimeViewConstants.ActionGroupInset, -(PlayerPrefsRuntimeViewConstants.ActionBarTopOffset + PlayerPrefsRuntimeViewConstants.ActionBarHeight));
+            filterBarRT.offsetMax = new Vector2(-PlayerPrefsRuntimeViewConstants.HeaderBarRightInset, -PlayerPrefsRuntimeViewConstants.ActionBarTopOffset);
 
             HorizontalLayoutGroup layoutGroup = filterBar.GetComponent<HorizontalLayoutGroup>();
             layoutGroup.spacing = PlayerPrefsRuntimeViewConstants.ActionBarSpacing;
             layoutGroup.childAlignment = TextAnchor.MiddleLeft;
             layoutGroup.childControlWidth = true;
             layoutGroup.childControlHeight = true;
-            layoutGroup.childForceExpandWidth = true;
+            layoutGroup.childForceExpandWidth = false;
             layoutGroup.childForceExpandHeight = true;
 
             Text filterLabel = CreateText(PlayerPrefsRuntimeViewConstants.LabelName, filterBar.transform, PlayerPrefsRuntimeViewConstants.FilterChipFontSize, FontStyle.Bold, PlayerPrefsRuntimeViewConstants.ValueTextColor, TextAnchor.MiddleLeft, false, out GameObject filterLabelGo);
@@ -478,7 +510,6 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             chipGo.transform.SetParent(parent, false);
 
             Image chipImage = chipGo.GetComponent<Image>();
-            chipImage.color = PlayerPrefsRuntimeViewConstants.ControlNormalColor;
 
             Outline outline = chipGo.AddComponent<Outline>();
             outline.effectColor = PlayerPrefsRuntimeViewConstants.OutlineEffectColor;
@@ -488,12 +519,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             chipButton.targetGraphic = chipImage;
             chipButton.onClick.AddListener(() => m_callbacks.OnTypeFilterToggled?.Invoke(typeName));
 
-            ColorBlock colors = chipButton.colors;
-            colors.normalColor = PlayerPrefsRuntimeViewConstants.ControlNormalColor;
-            colors.highlightedColor = PlayerPrefsRuntimeViewConstants.ControlHighlightedColor;
-            colors.pressedColor = PlayerPrefsRuntimeViewConstants.ControlPressedColor;
-            colors.fadeDuration = PlayerPrefsRuntimeViewConstants.ControlFadeDuration;
-            chipButton.colors = colors;
+            PlayerPrefsRuntimeUiFactory.ApplyControlColors(chipButton);
 
             LayoutElement layout = chipGo.GetComponent<LayoutElement>();
             layout.flexibleWidth = 1f;
@@ -502,6 +528,8 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             Text labelText = CreateText(PlayerPrefsRuntimeViewConstants.LabelName, chipGo.transform, PlayerPrefsRuntimeViewConstants.FilterChipFontSize, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter, false, out _);
             if (labelText != null)
             {
+                Stretch(labelText.rectTransform);
+                ApplyHeaderTextBestFit(labelText, labelText.fontSize);
                 labelText.text = label;
             }
 
@@ -515,43 +543,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
                 return;
             }
 
-            ApplyToggleColors(chipButton, active);
-        }
-
-        /// <summary>
-        /// Paints a toggle-style button (type filter chip, tools toggle) in its on/off colors.
-        /// </summary>
-        private static void ApplyToggleColors(Button button, bool active)
-        {
-            if (button == null)
-            {
-                return;
-            }
-
-            Image buttonImage = button.targetGraphic as Image;
-            if (buttonImage != null)
-            {
-                buttonImage.color = active ? PlayerPrefsRuntimeViewConstants.AccentColor : PlayerPrefsRuntimeViewConstants.ControlNormalColor;
-            }
-
-            ColorBlock colors = button.colors;
-            colors.normalColor = active ? PlayerPrefsRuntimeViewConstants.AccentColor : PlayerPrefsRuntimeViewConstants.ControlNormalColor;
-            colors.highlightedColor = active ? PlayerPrefsRuntimeViewConstants.AccentColor : PlayerPrefsRuntimeViewConstants.ControlHighlightedColor;
-            colors.pressedColor = active ? PlayerPrefsRuntimeViewConstants.AccentColor : PlayerPrefsRuntimeViewConstants.ControlPressedColor;
-            button.colors = colors;
-
-            Transform labelTransform = button.transform.Find(PlayerPrefsRuntimeViewConstants.LabelName);
-            Text labelText = labelTransform != null ? labelTransform.GetComponent<Text>() : null;
-            if (labelText != null)
-            {
-                labelText.color = active ? PlayerPrefsRuntimeViewConstants.BadgeLabelColor : Color.white;
-            }
-        }
-
-        private void ConfigureHeaderTextLayout(Transform header)
-        {
-            ConfigureTitleLayout(header.Find(PlayerPrefsRuntimeViewConstants.TitleName)?.GetComponent<Text>());
-            ConfigureSubtitleLayout(header.Find(PlayerPrefsRuntimeViewConstants.SubtitleName)?.GetComponent<Text>());
+            PlayerPrefsRuntimeUiFactory.ApplyToggleColors(chipButton, active);
         }
 
         /// <summary>
@@ -566,32 +558,15 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             text.resizeTextMaxSize = maxFontSize;
         }
 
-        private void ConfigureTitleLayout(Text titleText)
+        private static void ConfigureHeaderText(Text text, float left, float right, float leftInset, float rightInset)
         {
-            if (titleText == null)
-                return;
-
-            RectTransform titleRT = titleText.rectTransform;
-            titleText.alignment = TextAnchor.MiddleRight;
-            ApplyHeaderTextBestFit(titleText, PlayerPrefsRuntimeViewConstants.ViewerTitleFontSize);
-            titleRT.anchorMin = new Vector2(PlayerPrefsRuntimeViewConstants.HeaderTitleAnchorMinX, 0f);
-            titleRT.anchorMax = new Vector2(1f, 0f);
-            titleRT.offsetMin = new Vector2(PlayerPrefsRuntimeViewConstants.HeaderTextInnerInset, PlayerPrefsRuntimeViewConstants.HeaderTextBottomMargin);
-            titleRT.offsetMax = new Vector2(-PlayerPrefsRuntimeViewConstants.HeaderTextOuterInset, PlayerPrefsRuntimeViewConstants.HeaderTextRowHeight);
-        }
-
-        private void ConfigureSubtitleLayout(Text subtitleText)
-        {
-            if (subtitleText == null)
-                return;
-
-            RectTransform subtitleRT = subtitleText.rectTransform;
-            subtitleText.alignment = TextAnchor.MiddleLeft;
-            ApplyHeaderTextBestFit(subtitleText, PlayerPrefsRuntimeViewConstants.ViewerSubtitleFontSize);
-            subtitleRT.anchorMin = new Vector2(0f, 0f);
-            subtitleRT.anchorMax = new Vector2(PlayerPrefsRuntimeViewConstants.HeaderSubtitleAnchorMaxX, 0f);
-            subtitleRT.offsetMin = new Vector2(PlayerPrefsRuntimeViewConstants.HeaderTextOuterInset, PlayerPrefsRuntimeViewConstants.HeaderTextBottomMargin);
-            subtitleRT.offsetMax = new Vector2(-PlayerPrefsRuntimeViewConstants.HeaderTextInnerInset, PlayerPrefsRuntimeViewConstants.HeaderTextRowHeight);
+            ApplyHeaderTextBestFit(text, text.fontSize);
+            RectTransform rect = text.rectTransform;
+            rect.anchorMin = new Vector2(left, 1f);
+            rect.anchorMax = new Vector2(right, 1f);
+            float top = PlayerPrefsRuntimeViewConstants.HeaderTopPadding;
+            rect.offsetMin = new Vector2(leftInset, -top - PlayerPrefsRuntimeViewConstants.HeaderTextHeight);
+            rect.offsetMax = new Vector2(-rightInset, -top);
         }
 
         private void CreateScrollArea(Transform panel)
@@ -624,7 +599,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             m_scrollAreaRect = scrollRT;
 
             Image scrollBg = scrollGo.GetComponent<Image>();
-            scrollBg.color = PlayerPrefsRuntimeViewConstants.ScrollBackgroundColor;
+            scrollBg.color = Color.clear;
 
             GameObject viewportGo = new GameObject(PlayerPrefsRuntimeViewConstants.ViewportName, typeof(RectTransform), typeof(Image), typeof(Mask));
             viewportGo.transform.SetParent(scrollGo.transform, false);
@@ -656,6 +631,10 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             contentRT.sizeDelta = new Vector2(0, 0);
 
             m_contentRoot = contentRT;
+            m_emptyState = CreateText("EmptyState", viewportGo.transform, PlayerPrefsRuntimeViewConstants.ValueFontSize,
+                FontStyle.Normal, PlayerPrefsRuntimeViewConstants.ValueTextColor, TextAnchor.MiddleCenter, false, out _);
+            m_emptyState.raycastTarget = false;
+            Stretch(m_emptyState.rectTransform);
 
             ScrollRect scroll = scrollGo.GetComponent<ScrollRect>();
             scroll.viewport = viewportRT;
@@ -700,7 +679,6 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             buttonRT.anchoredPosition = new Vector2(0f, 0f);
 
             Image buttonImage = buttonGo.GetComponent<Image>();
-            buttonImage.color = PlayerPrefsRuntimeViewConstants.ControlNormalColor;
 
             Outline outline = buttonGo.AddComponent<Outline>();
             outline.effectColor = PlayerPrefsRuntimeViewConstants.OutlineEffectColor;
@@ -710,11 +688,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             button.targetGraphic = buttonImage;
             button.onClick.AddListener(HandleSortModeButtonClicked);
 
-            ColorBlock colors = button.colors;
-            colors.highlightedColor = PlayerPrefsRuntimeViewConstants.ControlHighlightedColor;
-            colors.pressedColor = PlayerPrefsRuntimeViewConstants.ControlPressedColor;
-            colors.fadeDuration = PlayerPrefsRuntimeViewConstants.ControlFadeDuration;
-            button.colors = colors;
+            PlayerPrefsRuntimeUiFactory.ApplyControlColors(button);
 
             Text label = CreateText(
                 PlayerPrefsRuntimeViewConstants.LabelName,
@@ -724,18 +698,9 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
                 Color.white,
                 TextAnchor.MiddleCenter,
                 false,
-                out GameObject gameObject);
-
-            if (label != null)
-            {
-                label.alignment = TextAnchor.MiddleCenter;
-                m_sortModeLabel = label;
-            }
-
-            if (gameObject != null)
-            {
-                gameObject.GetComponent<RectTransform>().sizeDelta = new Vector2(PlayerPrefsRuntimeViewConstants.SortModeButtonWidth, PlayerPrefsRuntimeViewConstants.SortModeButtonHeight);
-            }
+                out _);
+            Stretch(label.rectTransform);
+            m_sortModeLabel = label;
         }
 
         private void CreateSearchField(Transform header)
@@ -750,11 +715,12 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             inputFieldGo.transform.SetParent(header, false);
 
             RectTransform inputFieldRT = inputFieldGo.GetComponent<RectTransform>();
-            inputFieldRT.anchorMin = new Vector2(0.5f, 0f);
-            inputFieldRT.anchorMax = new Vector2(0.5f, 1f);
-            inputFieldRT.pivot = new Vector2(0.5f, 0.5f);
-            inputFieldRT.sizeDelta = new Vector2(PlayerPrefsRuntimeViewConstants.SearchFieldWidth, 0f);
-            inputFieldRT.anchoredPosition = new Vector2(0f, 0f);
+            float gap = PlayerPrefsRuntimeViewConstants.SearchSideGap;
+            float toolsWidth = PlayerPrefsRuntimeViewConstants.ToolsToggleButtonWidth
+                + PlayerPrefsRuntimeViewConstants.ToolsToggleButtonSpacing + PlayerPrefsRuntimeViewConstants.CloseButtonWidth;
+            inputFieldRT.anchorMin = Vector2.zero;
+            inputFieldRT.anchorMax = Vector2.one;
+            inputFieldRT.offsetMin = new Vector2(PlayerPrefsRuntimeViewConstants.SortModeButtonWidth + gap, 0f);
 
             Image inputFieldImage = inputFieldGo.GetComponent<Image>();
             inputFieldImage.color = PlayerPrefsRuntimeViewConstants.SearchFieldColor;
@@ -762,10 +728,6 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             Outline outline = inputFieldGo.AddComponent<Outline>();
             outline.effectColor = PlayerPrefsRuntimeViewConstants.OutlineEffectColor;
             outline.effectDistance = new Vector2(PlayerPrefsRuntimeViewConstants.ControlOutlineDistance, -PlayerPrefsRuntimeViewConstants.ControlOutlineDistance);
-
-            Shadow innerShadow = inputFieldGo.AddComponent<Shadow>();
-            innerShadow.effectColor = PlayerPrefsRuntimeViewConstants.InnerShadowColor;
-            innerShadow.effectDistance = new Vector2(0f, -PlayerPrefsRuntimeViewConstants.InnerShadowDistance);
 
             GameObject textArea = new GameObject(PlayerPrefsRuntimeViewConstants.TextAreaName, typeof(RectTransform));
             textArea.transform.SetParent(inputFieldGo.transform, false);
@@ -775,22 +737,21 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             textAreaRT.offsetMin = new Vector2(PlayerPrefsRuntimeViewConstants.SearchTextAreaPaddingX, PlayerPrefsRuntimeViewConstants.SearchTextAreaPaddingY);
             textAreaRT.offsetMax = new Vector2(-PlayerPrefsRuntimeViewConstants.SearchTextAreaPaddingX, -PlayerPrefsRuntimeViewConstants.SearchTextAreaPaddingY);
 
-            Text placeholderText = CreateText(PlayerPrefsRuntimeViewConstants.PlaceholderName, textArea.transform, PlayerPrefsRuntimeViewConstants.SearchPlaceholderFontSize, FontStyle.Normal, PlayerPrefsRuntimeViewConstants.PlaceholderTextColor, TextAnchor.MiddleLeft, false, out _);
+            Text placeholderText = CreateText(PlayerPrefsRuntimeViewConstants.PlaceholderName, textArea.transform, PlayerPrefsRuntimeViewConstants.SearchPlaceholderFontSize, FontStyle.Normal, PlayerPrefsRuntimeViewConstants.SecondaryTextColor, TextAnchor.MiddleLeft, false, out _);
             if (placeholderText != null)
             {
-                placeholderText.text = "Search...";
+                placeholderText.text = PlayerPrefsRuntimeViewConstants.SearchHint;
+                ApplyHeaderTextBestFit(placeholderText, PlayerPrefsRuntimeViewConstants.SearchPlaceholderFontSize);
             }
 
-            Text inputText = CreateText(PlayerPrefsRuntimeViewConstants.TextComponentName, textArea.transform, PlayerPrefsRuntimeViewConstants.SearchInputFontSize, FontStyle.Normal, Color.white, TextAnchor.MiddleLeft, false, out GameObject textGameObject);
+            Text inputText = CreateText(PlayerPrefsRuntimeViewConstants.TextComponentName, textArea.transform, PlayerPrefsRuntimeViewConstants.SearchInputFontSize, FontStyle.Normal, Color.white, TextAnchor.MiddleLeft, false, out _);
             if (inputText != null)
             {
                 inputText.text = "";
             }
 
-            if (textGameObject != null)
-            {
-                textGameObject.GetComponent<RectTransform>().sizeDelta = new Vector2(PlayerPrefsRuntimeViewConstants.SearchTextWidth, PlayerPrefsRuntimeViewConstants.SearchTextHeight);
-            }
+            Stretch(placeholderText.rectTransform);
+            Stretch(inputText.rectTransform);
 
             InputField inputField = inputFieldGo.AddComponent<InputField>();
             inputField.textComponent = inputText;
@@ -809,30 +770,28 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             clearButtonGo.transform.SetParent(header, false);
 
             RectTransform clearButtonRT = clearButtonGo.GetComponent<RectTransform>();
-            clearButtonRT.anchorMin = new Vector2(0.5f, 0f);
-            clearButtonRT.anchorMax = new Vector2(0.5f, 1f);
-            clearButtonRT.pivot = new Vector2(0f, 0.5f);
+            m_clearButton = clearButtonRT;
+            clearButtonRT.anchorMin = new Vector2(1f, 0f);
+            clearButtonRT.anchorMax = Vector2.one;
+            clearButtonRT.pivot = new Vector2(1f, 0.5f);
             clearButtonRT.sizeDelta = new Vector2(PlayerPrefsRuntimeViewConstants.ClearButtonWidth, 0f);
-            clearButtonRT.anchoredPosition = new Vector2(PlayerPrefsRuntimeViewConstants.ClearButtonOffsetX, 0f);
+            clearButtonRT.anchoredPosition = new Vector2(-toolsWidth - gap, 0f);
 
             Image clearButtonImage = clearButtonGo.GetComponent<Image>();
-            clearButtonImage.color = PlayerPrefsRuntimeViewConstants.ControlNormalColor;
 
             Button clearButton = clearButtonGo.GetComponent<Button>();
             clearButton.targetGraphic = clearButtonImage;
             clearButton.onClick.AddListener(HandleClearSearchClicked);
 
-            ColorBlock clearColors = clearButton.colors;
-            clearColors.highlightedColor = PlayerPrefsRuntimeViewConstants.ControlHighlightedColor;
-            clearColors.pressedColor = PlayerPrefsRuntimeViewConstants.ControlPressedColor;
-            clearColors.fadeDuration = PlayerPrefsRuntimeViewConstants.ControlFadeDuration;
-            clearButton.colors = clearColors;
+            PlayerPrefsRuntimeUiFactory.ApplyControlColors(clearButton);
 
             Text clearButtonText = CreateText(PlayerPrefsRuntimeViewConstants.LabelName, clearButtonGo.transform, PlayerPrefsRuntimeViewConstants.ClearButtonFontSize, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter, false, out _);
             if (clearButtonText != null)
             {
-                clearButtonText.text = PlayerPrefsRuntimeViewConstants.CloseButtonText;
+                Stretch(clearButtonText.rectTransform);
+                clearButtonText.text = PlayerPrefsRuntimeViewConstants.ClearSearchLabel;
             }
+            UpdateClearButton();
         }
 
         private void CreateCloseButton(Transform header)
@@ -854,21 +813,17 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             closeRT.anchoredPosition = new Vector2(0f, 0f);
 
             Image closeImage = closeGo.GetComponent<Image>();
-            closeImage.color = PlayerPrefsRuntimeViewConstants.CloseButtonNormalColor;
 
             Button closeButton = closeGo.GetComponent<Button>();
             closeButton.targetGraphic = closeImage;
             closeButton.onClick.AddListener(HandleCloseButtonClicked);
 
-            ColorBlock closeColors = closeButton.colors;
-            closeColors.highlightedColor = PlayerPrefsRuntimeViewConstants.CloseButtonHighlightedColor;
-            closeColors.pressedColor = PlayerPrefsRuntimeViewConstants.CloseButtonPressedColor;
-            closeColors.fadeDuration = PlayerPrefsRuntimeViewConstants.ControlFadeDuration;
-            closeButton.colors = closeColors;
+            PlayerPrefsRuntimeUiFactory.ApplyControlColors(closeButton);
 
             Text closeText = CreateText(PlayerPrefsRuntimeViewConstants.LabelName, closeGo.transform, PlayerPrefsRuntimeViewConstants.ViewerCloseButtonFontSize, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter, false, out _);
             if (closeText != null)
             {
+                Stretch(closeText.rectTransform);
                 closeText.text = PlayerPrefsRuntimeViewConstants.CloseButtonText;
             }
         }
@@ -894,7 +849,6 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
                 0f);
 
             Image toggleImage = toggleGo.GetComponent<Image>();
-            toggleImage.color = PlayerPrefsRuntimeViewConstants.ControlNormalColor;
 
             Outline outline = toggleGo.AddComponent<Outline>();
             outline.effectColor = PlayerPrefsRuntimeViewConstants.OutlineEffectColor;
@@ -904,16 +858,12 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             toggleButton.targetGraphic = toggleImage;
             toggleButton.onClick.AddListener(HandleToolsToggleClicked);
 
-            ColorBlock colors = toggleButton.colors;
-            colors.normalColor = PlayerPrefsRuntimeViewConstants.ControlNormalColor;
-            colors.highlightedColor = PlayerPrefsRuntimeViewConstants.ControlHighlightedColor;
-            colors.pressedColor = PlayerPrefsRuntimeViewConstants.ControlPressedColor;
-            colors.fadeDuration = PlayerPrefsRuntimeViewConstants.ControlFadeDuration;
-            toggleButton.colors = colors;
+            PlayerPrefsRuntimeUiFactory.ApplyControlColors(toggleButton);
 
             Text toggleText = CreateText(PlayerPrefsRuntimeViewConstants.LabelName, toggleGo.transform, PlayerPrefsRuntimeViewConstants.ToolsToggleButtonFontSize, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter, false, out _);
             if (toggleText != null)
             {
+                Stretch(toggleText.rectTransform);
                 toggleText.text = PlayerPrefsRuntimeViewConstants.ToolsToggleButtonLabel;
             }
 
@@ -927,6 +877,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
 
         private void HandleSearchValueChanged(string value)
         {
+            UpdateClearButton();
             m_callbacks.OnSearchValueChanged?.Invoke(value);
         }
 
@@ -970,6 +921,14 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             m_callbacks.OnScrollValueChanged?.Invoke(value);
         }
 
+        private static void Stretch(RectTransform rect)
+        {
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+        }
+
         private Text CreateText(string name, Transform parent, int fontSize, FontStyle style, Color color, TextAnchor anchor, bool emphasize, out GameObject gameObject)
         {
             gameObject = null;
@@ -985,6 +944,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             gameObject = go;
 
             Font font = GetFont();
+            text.supportRichText = false;
             text.font = font;
             text.fontSize = fontSize;
             text.fontStyle = style;

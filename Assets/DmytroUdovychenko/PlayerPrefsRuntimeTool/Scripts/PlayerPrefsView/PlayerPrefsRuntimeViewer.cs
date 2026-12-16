@@ -44,7 +44,6 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
         private Coroutine m_statusMessageCoroutine;
         private SortMode m_currentSortMode = SortMode.Name;
         private string m_searchFilter = "";
-        private bool m_suppressSearchChange;
         private List<PlayerPrefsRuntimeEntry> m_currentEntries;
         private int m_firstVisibleIndex = -1;
         private bool m_resetScrollOnNextRefresh;
@@ -53,7 +52,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
 
         public bool IsVisible => m_ui != null && m_ui.IsVisible;
 
-        public void ShowEntries(IReadOnlyList<PlayerPrefsRuntimeEntry> entries)
+        public void ShowEntries(IReadOnlyList<PlayerPrefsRuntimeEntry> entries, string filter = null)
         {
             if (entries == null)
             {
@@ -65,6 +64,13 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             {
                 EnsureUi();
 
+                if (filter != null)
+                {
+                    m_searchFilter = filter;
+                    m_ui.SetSearchText(filter);
+                    m_resetScrollOnNextRefresh = true;
+                }
+
                 m_entriesCache.Clear();
                 m_entriesCache.AddRange(entries);
 
@@ -72,8 +78,27 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             }
             catch (Exception e)
             {
-                Debug.LogWarning($"[PlayerPrefsRuntime] Failed to render UI list: {e.Message}");
+                Debug.LogWarning($"[PlayerPrefsRuntime] Failed to render UI list: {e.GetType().Name}");
             }
+        }
+
+        internal void RefreshAccess()
+        {
+            if (!IsVisible)
+            {
+                return;
+            }
+
+            CloseDialogs();
+            RefreshRows();
+        }
+
+        private void CloseDialogs()
+        {
+            m_entryDialog.Close();
+            m_confirmDialog.Close();
+            m_addEntryDialog.Close();
+            m_importDialog.Close();
         }
 
         public void Hide()
@@ -83,11 +108,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
                 return;
             }
 
-            m_entryDialog.Close();
-            m_confirmDialog.Close();
-            m_addEntryDialog.Close();
-            m_importDialog.Close();
-
+            CloseDialogs();
             m_ui.Destroy();
             m_ui = null;
             m_entriesCache.Clear();
@@ -138,15 +159,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
                 m_debounceSearchCoroutine = null;
                 m_statusMessageCoroutine = null;
 
-                m_suppressSearchChange = true;
-                try
-                {
-                    m_ui.SetSearchText(m_searchFilter);
-                }
-                finally
-                {
-                    m_suppressSearchChange = false;
-                }
+                m_ui.SetSearchText(m_searchFilter);
 
                 foreach (string typeName in m_activeTypeFilters)
                 {
@@ -179,7 +192,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
 
             bool filtered = !string.IsNullOrEmpty(m_searchFilter) || m_activeTypeFilters.Count > 0;
             string noun = entryCount == 1 ? "entry" : "entries";
-            string searchText = filtered ? $" (filtered from {m_entriesCache.Count})" : "";
+            string count = filtered ? $"{entryCount} of {m_entriesCache.Count} entries" : $"{entryCount} {noun}";
 
             long totalBytes = 0;
             for (int i = 0; i < m_entriesCache.Count; i++)
@@ -188,7 +201,9 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             }
 
             string sizeText = PlayerPrefsRuntimeViewConstants.SubtitleSizeSeparator + PlayerPrefsRuntimeEntry.FormatByteSize(totalBytes);
-            string subtitle = $"{entryCount} {noun}{searchText}{sizeText} | Updated {DateTime.Now:HH:mm:ss}";
+            string subtitle = count + sizeText + " total" + (PlayerPrefsRuntime.IsReadOnly ? "  |  Read-only" : "");
+            m_ui.UpdateActions(m_entriesCache.Count > 0, filtered);
+            m_ui.UpdateEmptyState(entryCount == 0, filtered);
 
             m_ui.UpdateSubtitleText(subtitle);
         }
@@ -261,7 +276,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
 
             for (int i = m_rowPool.Count; i < required; i++)
             {
-                PlayerPrefsRuntimeRowView view = m_rowBuilder.Create(contentRoot, font, PlayerPrefsRuntimeViewConstants.BadgeColor);
+                PlayerPrefsRuntimeRowView view = m_rowBuilder.Create(contentRoot, font);
                 m_rowPool.Add(view);
             }
         }
@@ -308,7 +323,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
                     PositionRow((RectTransform)rowView.transform, entryIndex, stride);
 
                     bool even = (entryIndex % 2) == 0;
-                    m_rowBuilder.Update(rowView, m_currentEntries[entryIndex], even, PlayerPrefsRuntimeViewConstants.RowColorEven, PlayerPrefsRuntimeViewConstants.RowColorOdd, PlayerPrefsRuntimeViewConstants.BadgeColor, OnRowClicked);
+                    m_rowBuilder.Update(rowView, m_currentEntries[entryIndex], even, OnRowClicked);
                 }
                 else
                 {
@@ -365,7 +380,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
                     continue;
                 }
 
-                if (hasSearchFilter && !ContainsFilter(entry.Name, filter) && !ContainsFilter(entry.Type, filter) && !ContainsFilter(entry.Value, filter))
+                if (hasSearchFilter && !ContainsFilter(entry.Name, filter) && !ContainsFilter(entry.Type, filter) && !ContainsFilter(entry.DisplayType, filter) && !ContainsFilter(entry.Value, filter))
                 {
                     continue;
                 }
@@ -417,11 +432,6 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
 
         private void OnSearchValueChanged(string value)
         {
-            if (m_suppressSearchChange)
-            {
-                return;
-            }
-
             m_searchFilter = value ?? "";
 
             if (m_ui == null || !m_ui.IsVisible)
@@ -459,16 +469,9 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
                 m_debounceSearchCoroutine = null;
             }
 
-            m_suppressSearchChange = true;
-            try
-            {
-                m_ui.SetSearchText(string.Empty);
-            }
-            finally
-            {
-                m_suppressSearchChange = false;
-            }
-            m_searchFilter = "";
+            m_searchFilter = string.Empty;
+            m_ui.SetSearchText(string.Empty);
+
             m_resetScrollOnNextRefresh = true;
             RefreshRows();
         }
@@ -495,7 +498,12 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
 
         private void OnDeleteAllClicked()
         {
-            if (m_ui == null || !m_ui.IsVisible)
+            if (PlayerPrefsRuntime.IsReadOnly || m_ui == null || !m_ui.IsVisible)
+            {
+                return;
+            }
+
+            if (m_entriesCache.Count == 0 || !string.IsNullOrEmpty(m_searchFilter) || m_activeTypeFilters.Count != 0)
             {
                 return;
             }
@@ -511,7 +519,20 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
 
         private void OnDeleteAllConfirmed()
         {
-            if (!PlayerPrefsRuntimeWriter.DeleteAll())
+            PlayerPrefsRuntimeViewerBuilder owner = m_ui;
+            if (PlayerPrefsRuntime.IsReadOnly || !IsVisible || !string.IsNullOrEmpty(m_searchFilter)
+                || m_activeTypeFilters.Count != 0)
+            {
+                return;
+            }
+
+            bool deleted = PlayerPrefsRuntimeWriter.DeleteAll();
+            if (!IsVisible || !ReferenceEquals(m_ui, owner))
+            {
+                return;
+            }
+
+            if (!deleted)
             {
                 ShowStatus("Delete All cancelled: a complete snapshot and backup could not be verified.");
                 return;
@@ -523,7 +544,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
 
         private void OnAddClicked()
         {
-            if (m_ui == null || !m_ui.IsVisible)
+            if (PlayerPrefsRuntime.IsReadOnly || m_ui == null || !m_ui.IsVisible)
             {
                 return;
             }
@@ -567,10 +588,9 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
                 return;
             }
 
-            string json = PlayerPrefsRuntimeWriter.ExportToJson();
+            string json = PlayerPrefsRuntimeWriter.ExportToJson(out int entryCount, out bool complete);
             GUIUtility.systemCopyBuffer = json;
 
-            int entryCount = m_entriesCache.Count;
             string status;
 
             try
@@ -579,21 +599,23 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
                 string fileName = string.Format(CultureInfo.InvariantCulture, PlayerPrefsRuntimeViewConstants.ExportFileNameFormat, timestamp);
                 string path = Path.Combine(Application.persistentDataPath, fileName);
                 File.WriteAllText(path, json);
-                Debug.Log($"[PlayerPrefsRuntime] Exported PlayerPrefs to {path}");
                 status = string.Format(PlayerPrefsRuntimeViewConstants.ExportStatusFormat, entryCount, fileName);
             }
             catch (Exception exception)
             {
-                Debug.LogWarning($"[PlayerPrefsRuntime] Export file write failed: {exception.Message}");
+                Debug.LogWarning($"[PlayerPrefsRuntime] Export file write failed: {exception.GetType().Name}");
                 status = string.Format(PlayerPrefsRuntimeViewConstants.ExportClipboardOnlyStatusFormat, entryCount);
             }
 
-            ShowStatus(status);
+            string warning = PlayerPrefsRuntime.IsReadOnly
+                ? "Saved data only. Unsaved changes may be missing. "
+                : "Partial export. ";
+            ShowStatus(complete ? status : warning + status);
         }
 
         private void OnImportClicked()
         {
-            if (m_ui == null || !m_ui.IsVisible)
+            if (PlayerPrefsRuntime.IsReadOnly || m_ui == null || !m_ui.IsVisible)
             {
                 return;
             }
@@ -702,8 +724,8 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
                     return nameCompare;
                 }
 
-                string xType = x.Type;
-                string yType = y.Type;
+                string xType = x.DisplayType;
+                string yType = y.DisplayType;
                 return StringComparer.Ordinal.Compare(xType, yType);
             }
         }
@@ -712,8 +734,8 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
         {
             public int Compare(PlayerPrefsRuntimeEntry x, PlayerPrefsRuntimeEntry y)
             {
-                string xType = x.Type;
-                string yType = y.Type;
+                string xType = x.DisplayType;
+                string yType = y.DisplayType;
                 int typeCompare = StringComparer.Ordinal.Compare(xType, yType);
                 if (typeCompare != 0)
                 {

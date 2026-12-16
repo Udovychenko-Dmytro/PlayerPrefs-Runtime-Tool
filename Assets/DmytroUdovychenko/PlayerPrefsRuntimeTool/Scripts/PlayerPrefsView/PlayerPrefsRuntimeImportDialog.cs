@@ -21,10 +21,18 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
     /// </summary>
     internal class PlayerPrefsRuntimeImportDialog
     {
+        private readonly PlayerPrefsRuntimeConfirmDialog m_confirmDialog = new PlayerPrefsRuntimeConfirmDialog();
         private GameObject m_dialogRoot;
         private InputField m_jsonInputField;
         private Text m_resultText;
         private Action<PlayerPrefsRuntimeImportResult> m_onImportCompleted;
+
+        private readonly Func<string, PlayerPrefsRuntimeImportResult> m_import;
+
+        internal PlayerPrefsRuntimeImportDialog(Func<string, PlayerPrefsRuntimeImportResult> import = null)
+        {
+            m_import = import ?? PlayerPrefsRuntimeWriter.ImportFromJson;
+        }
 
         public void Show(Transform parent, Font font, Action<PlayerPrefsRuntimeImportResult> onImportCompleted)
         {
@@ -101,6 +109,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             pasteButton.onClick.AddListener(OnPasteClicked);
 
             Button importButton = PlayerPrefsRuntimeUiFactory.CreateActionButton(PlayerPrefsRuntimeViewConstants.ImportButtonName, actions.transform, PlayerPrefsRuntimeViewConstants.ImportLabel, resolvedFont, out _, out _);
+            PlayerPrefsRuntimeUiFactory.ApplyPrimaryColors(importButton);
             importButton.onClick.AddListener(OnImportClicked);
 
             PlayerPrefsRuntimeUiFactory.CreateDialogCloseButton(dialog.transform, resolvedFont, Close);
@@ -110,12 +119,13 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
 
         public void Close()
         {
-            if (m_dialogRoot == null)
+            m_confirmDialog.Close();
+            if (m_dialogRoot != null)
             {
-                return;
+                UnityEngine.Object.Destroy(m_dialogRoot);
             }
 
-            UnityEngine.Object.Destroy(m_dialogRoot);
+            m_onImportCompleted = null;
             m_dialogRoot = null;
             m_jsonInputField = null;
             m_resultText = null;
@@ -139,7 +149,35 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
                 return;
             }
 
-            PlayerPrefsRuntimeImportResult result = PlayerPrefsRuntimeWriter.ImportFromJson(m_jsonInputField.text);
+            string json = m_jsonInputField.text;
+            PlayerPrefsRuntimeParseResult preview = PlayerPrefsRuntimeJsonSerializer.Parse(json);
+            if (preview.Entries.Count == 0)
+            {
+                ShowResult(new PlayerPrefsRuntimeImportResult(0, preview.Errors, null));
+                return;
+            }
+
+            // Confirm the exact document reviewed, even if the input changes behind the overlay.
+            m_confirmDialog.Show(m_dialogRoot.transform, null, "Import PlayerPrefs?",
+                preview.DescribeImport(PlayerPrefs.HasKey), PlayerPrefsRuntimeViewConstants.ImportLabel,
+                () => ApplyImport(json), destructive: false);
+        }
+
+        private void ApplyImport(string json)
+        {
+            if (m_dialogRoot == null || PlayerPrefsRuntime.IsReadOnly)
+            {
+                return;
+            }
+
+            GameObject dialogRoot = m_dialogRoot;
+            PlayerPrefsRuntimeImportResult result = m_import(json);
+            // OnEntryChanged can synchronously replace this dialog and its callback.
+            if (m_dialogRoot == null || !ReferenceEquals(m_dialogRoot, dialogRoot))
+            {
+                return;
+            }
+
             ShowResult(result);
 
             if (result.ImportedCount > 0)
@@ -174,8 +212,8 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
                 builder.AppendFormat(PlayerPrefsRuntimeViewConstants.ImportMoreErrorsFormat, result.Errors.Count - displayedErrors);
             }
 
-            m_resultText.color = result.HasErrors ? new Color(1f, 0.5f, 0.4f, 1f) : PlayerPrefsRuntimeViewConstants.AccentColor;
-            m_resultText.text = builder.ToString();
+            m_resultText.color = result.HasErrors ? PlayerPrefsRuntimeViewConstants.ErrorColor : PlayerPrefsRuntimeViewConstants.AccentColor;
+            m_resultText.text = PlayerPrefsRuntimeValueDisplay.FormatForDisplay(builder.ToString());
 
             LayoutElement resultLayout = m_resultText.GetComponent<LayoutElement>();
             if (resultLayout != null)

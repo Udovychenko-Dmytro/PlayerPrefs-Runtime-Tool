@@ -23,8 +23,6 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
     {
         [SerializeField] private bool m_addTestValue = true;
 
-        private PlayerPrefsRuntimeViewer m_viewer;
-
         private const string TestValue = "Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. HELLO w@rлД?! こんにちはプレイヤー！ [1,2,3,4,5,6,7,8,9,0]";
 
         /// <summary>
@@ -122,6 +120,11 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
         /// </summary>
         private void AddTestPlayerPrefs()
         {
+            if (PlayerPrefsRuntime.IsReadOnly)
+            {
+                return;
+            }
+
             StringBuilder verylong = new StringBuilder();
 
             for (int i = 0; i < 100; i++)

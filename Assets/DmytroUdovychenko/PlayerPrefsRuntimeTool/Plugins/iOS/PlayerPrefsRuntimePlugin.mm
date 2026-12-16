@@ -7,74 +7,62 @@
 // © 2025 Dmytro Udovychenko. All rights reserved.
 // ====================================================
 #import <Foundation/Foundation.h>
+#include <math.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+
+// A partial snapshot may be displayed, but must never authorize deletion.
+// NULL signals failure. Successful buffers are owned by the caller.
+extern "C" char* GetPlayerPrefsJSONWithStatus(int *complete)
+{
+    if (complete) *complete = 0;
+    @autoreleasepool {
+        @try {
+            NSDictionary *source = [[NSUserDefaults standardUserDefaults] dictionaryRepresentation];
+            if (!source) return NULL;
+
+            NSMutableDictionary *prefs = [NSMutableDictionary dictionary];
+            if (!prefs) return NULL;
+            for (id key in source) {
+                id value = source[key];
+                if (![key isKindOfClass:[NSString class]]) continue;
+                if ([value isKindOfClass:[NSString class]] ||
+                    ([value isKindOfClass:[NSNumber class]] && isfinite([value doubleValue]))) {
+                    prefs[key] = value;
+                }
+            }
+
+            if (![NSJSONSerialization isValidJSONObject:prefs]) return NULL;
+            NSData *data = [NSJSONSerialization dataWithJSONObject:prefs options:0 error:NULL];
+            size_t length = data.length;
+            const void *bytes = data.bytes;
+            if (!bytes || !length || length == SIZE_MAX) return NULL;
+
+            int allIncluded = (prefs.count == source.count);
+            char *buffer = (char*)malloc(length + 1);
+            if (!buffer) {
+                NSLog(@"[PlayerPrefsRuntime] Insufficient memory for native preferences");
+                return NULL;
+            }
+            memcpy(buffer, bytes, length);
+            buffer[length] = '\0';
+            if (complete) *complete = allIncluded;
+            return buffer;
+        }
+        @catch (NSException *exception) {
+            // Keep system exception details and preference contents out of logs.
+            return NULL;
+        }
+    }
+}
 
 extern "C" char* GetPlayerPrefsJSON()
 {
-    @autoreleasepool {
-        NSLog(@"[PlayerPrefsRuntime] GetPlayerPrefsJSON called");
-        NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
-        NSDictionary *dict = [defaults dictionaryRepresentation];
-        
-        if (!dict) {
-            NSLog(@"[PlayerPrefsRuntime] Failed to retrieve UserDefaults dictionary");
-            // Return an empty JSON string allocated with malloc
-            char* emptyString = (char*)malloc(3);
-            strcpy(emptyString, "{}");
-            return emptyString;
-        }
-        
-        NSMutableDictionary *serializableDict = [NSMutableDictionary dictionary];
-        
-        for (NSString *key in dict) {
-            id value = dict[key];
-            // Filter only supported data types (NSString and NSNumber)
-            if ([value isKindOfClass:[NSString class]] ||
-                [value isKindOfClass:[NSNumber class]]) {
-                serializableDict[key] = value;
-                // Log key-value pairs for debugging
-                NSLog(@"[PlayerPrefsRuntime] Key: %@, Value: %@", key, value);
-            } else {
-                NSLog(@"[PlayerPrefsRuntime] Skipping unsupported type for key: %@, type: %@", key, [value class]);
-            }
-        }
-        
-        // Convert NSDictionary to JSON
-        NSError *error;
-        NSData *jsonData = [NSJSONSerialization dataWithJSONObject:serializableDict options:0 error:&error];
-        
-        if (!jsonData) {
-            NSLog(@"[PlayerPrefsRuntime] Error converting PlayerPrefs to JSON: %@", error);
-            // Return an empty JSON string allocated with malloc
-            char* emptyString = (char*)malloc(3);
-            strcpy(emptyString, "{}");
-            return emptyString;
-        }
-        
-        NSString *jsonString = [[NSString alloc] initWithData:jsonData encoding:NSUTF8StringEncoding];
-        NSLog(@"[PlayerPrefsRuntime] JSON String: %@", jsonString);
-        
-        const char* utf8String = [jsonString UTF8String];
-        size_t length = strlen(utf8String) + 1;
-        
-        char* buffer = (char*)malloc(length);
-        if (buffer == NULL) {
-            NSLog(@"[PlayerPrefsRuntime] Failed to allocate memory for JSON string");
-            // Return an empty JSON string allocated with malloc
-            char* emptyString = (char*)malloc(3);
-            strcpy(emptyString, "{}");
-            return emptyString;
-        }
-        
-        strcpy(buffer, utf8String);
-        
-        return buffer;
-    }
+    return GetPlayerPrefsJSONWithStatus(NULL);
 }
 
 extern "C" void FreeMemory(char* ptr)
 {
-    if (ptr != NULL) {
-        free(ptr);
-    }
+    free(ptr);
 }
-

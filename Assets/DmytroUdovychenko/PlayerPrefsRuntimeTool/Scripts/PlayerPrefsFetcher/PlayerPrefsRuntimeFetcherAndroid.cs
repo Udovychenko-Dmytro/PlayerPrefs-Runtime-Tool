@@ -43,8 +43,6 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             bool isComplete = true;
             try
             {
-                Debug.Log("[PlayerPrefsRuntime] Attempting to fetch PlayerPrefs on Android");
-
                 using (AndroidJavaClass unityPlayer = new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
                 {
                     using (AndroidJavaObject currentActivity = unityPlayer.GetStatic<AndroidJavaObject>("currentActivity"))
@@ -55,11 +53,8 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
                             Debug.LogError("[PlayerPrefsRuntime] Bundle ID is null or empty");
                             return false;
                         }
-                        
-                        Debug.Log($"[PlayerPrefsRuntime] Bundle ID (Package Name): {bundleId}");
 
                         string prefsName = $"{bundleId}.v2.playerprefs";
-                        Debug.Log($"[PlayerPrefsRuntime] SharedPreferences Name: {prefsName}");
 
                         using (AndroidJavaObject playerPrefs = currentActivity.Call<AndroidJavaObject>("getSharedPreferences", prefsName, 0))
                         {
@@ -118,7 +113,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
 
                                             if (prefs.ContainsKey(formattedKey))
                                             {
-                                                Debug.LogWarning($"[PlayerPrefsRuntime] Multiple Android keys decode to '{formattedKey}'. Last value retained.");
+                                                Debug.LogWarning("[PlayerPrefsRuntime] Multiple Android keys collide after decoding. Last value retained.");
                                                 isComplete = false;
                                             }
 
@@ -153,7 +148,7 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
                                                             break;
                                                         default:
                                                             // For other types, log a warning and convert to string
-                                                            Debug.LogWarning($"[PlayerPrefsRuntime] Unsupported type for key: {key}, type: {valueType}");
+                                                            Debug.LogWarning("[PlayerPrefsRuntime] Unsupported Android preference type.");
                                                             string rawString = valueObject.Call<string>("toString");
                                                             prefs[formattedKey] = Uri.UnescapeDataString(rawString);
                                                             isComplete = false;
@@ -171,11 +166,10 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool
             }
             catch (Exception e)
             {
-                Debug.LogError($"[PlayerPrefsRuntime] Error fetching PlayerPrefs on Android: {e.Message}\nStack Trace: {e.StackTrace}");
+                Debug.LogError($"[PlayerPrefsRuntime] Error fetching PlayerPrefs on Android: {e.GetType().Name}");
                 return false;
             }
 
-            Debug.Log($"[PlayerPrefsRuntime] Successfully retrieved {prefs.Count} PlayerPrefs entries on Android");
             return isComplete;
         }
     }

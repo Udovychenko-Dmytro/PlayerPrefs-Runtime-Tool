@@ -7,17 +7,21 @@
 A runtime viewer and editor for every PlayerPrefs entry, on device and in the editor
 
 [![Unity](https://img.shields.io/badge/Unity-2022.3%2B-black?style=flat-square&logo=unity&logoColor=white)](#requirements)
-[![version](https://img.shields.io/badge/version-3.1.0-blue?style=flat-square&label=Version)](CHANGELOG.md)
+[![version](https://img.shields.io/badge/version-3.3.0-blue?style=flat-square&label=Version)](CHANGELOG.md)
 [![license](https://img.shields.io/badge/license-MIT-brightgreen?style=flat-square&label=License)](LICENSE)
 ![platform](https://img.shields.io/badge/Platform-Runtime%20%2B%20Editor-blue?style=flat-square)
 
-[![download](https://img.shields.io/badge/download-PlayerPrefs_Runtime_Tool_3.1.0-2ea44f?style=for-the-badge&logo=unity&logoColor=white&labelColor=555555)](https://github.com/Udovychenko-Dmytro/PlayerPrefs-Runtime-Tool/releases/download/3.1.0/PlayerPrefsRuntimeTool-3.1.0.unitypackage)
+<!-- Enable the download badge after publication.
+[![download](https://img.shields.io/badge/download-PlayerPrefs_Runtime_Tool_3.3.0-2ea44f?style=for-the-badge&logo=unity&logoColor=white&labelColor=555555)](https://github.com/Udovychenko-Dmytro/PlayerPrefs-Runtime-Tool/releases/download/3.3.0/PlayerPrefsRuntimeTool-3.3.0.unitypackage)
+-->
 
 </div>
 
 ---
 
 ## Overview
+
+This source tree targets version 3.3.0. The versioned Git tag and download examples are intended for distribution after publication. For local testing use the supplied source or package archive.
 
 **PlayerPrefsRuntime Tool** is a Unity plugin that allows you to retrieve and edit all `PlayerPrefs` at runtime across multiple platforms, including Android, iOS, Windows, macOS and WebGL (with Windows/macOS also supported in the Unity Editor). This tool is invaluable for debugging, analytics, testing, and managing player preferences within your Unity projects.
 
@@ -36,6 +40,16 @@ The whole API is compiled behind the `PLAYER_PREFS_RUNTIME_TOOL` scripting defin
 **Player Settings > Scripting Define Symbols** to enable the tool.
 
 ---
+## Inspecting data safely
+
+See the [illustrated manual](Assets/DmytroUdovychenko/PlayerPrefsRuntimeTool/PlayerPrefsRuntimeTool.pdf) for the Editor, runtime viewer, entry details and import preview.
+
+- **Tools > PlayerPrefs Runtime Viewer > Open Viewer** works outside Play Mode. Select **Read-only** to protect this window. Click a key or value to copy the complete text. The type filter combines with search. Click **Value** to sort numbers numerically.
+- In game, call `PlayerPrefsRuntime.SetReadOnly(true)` to block changes across the tool for the session. Direct calls to Unity's `PlayerPrefs` remain independent. Use `SetReadOnly(false)` to allow tool writes again. In global read-only mode the tool skips `PlayerPrefs.Save()`, so exports may omit unsaved changes. Reapply the mode and subscribe to events at the start of each play session.
+- Open a filtered view with `PlayerPrefsRuntime.ShowAllPlayerPrefs("player.")`. **Clear** resets the search. Select active type filters again to clear them. Both interfaces disable **Delete All** while filters are active. Exports include all supported keys.
+- Import previews new, replaced and skipped entries before writing. Duplicate JSON properties reject the document. Date-like strings stay strings. The API imports directly. Inspect `BackupPath` and `Errors` because import may continue after a partial or unsuccessful backup.
+- Use sample data for debugging. The viewer no longer dumps values automatically to the Unity Console. The iOS and macOS bridges log only fixed diagnostic messages. Explicit **Log All** output can include private values. Keep clipboard contents, exports and backups private.
+
 ## Features
 
 - **Cross-Platform Support:** Compatible with `Android`, `iOS`, `Windows`, `macOS` and `WebGL` (plus Windows/macOS Editor).
@@ -43,13 +57,14 @@ The whole API is compiled behind the `PLAYER_PREFS_RUNTIME_TOOL` scripting defin
 - **Live Editing (v3.0):** Edit, save, and delete `PlayerPrefs` entries directly from the runtime UI.
 - **Full CRUD (v3.1):** Add new entries, delete all entries with confirmation, and edit existing ones.
 - **Export / Import (v3.1):** Export all PlayerPrefs to typed JSON (clipboard + file) and import them back; automatic backups, with Delete All requiring a complete snapshot before it proceeds.
-- **Editor Window (v3.1):** `Tools > PlayerPrefs Runtime Viewer` — view/edit/export PlayerPrefs without entering Play Mode.
+- **Editor Window (v3.1):** `Tools > PlayerPrefs Runtime Viewer > Open Viewer` — view/edit/export PlayerPrefs without entering Play Mode.
 - **Public API (v3.1):** `SetInt/SetFloat/SetString/DeleteKey/DeleteAll/TryDeleteAll/ExportToJson/ImportFromJson` and the `OnEntryChanged` event.
 - **Device Gesture (v3.1):** Opt-in 3-finger 2-second hold opens the viewer on devices without a keyboard.
 - **Logging:** Display all `PlayerPrefs` data in the Unity Console for debugging purposes.
 - **Interactive UI Viewer:** Visual interface with search, sorting, type filters, detailed entry inspection, and edit mode.
 - **Type Validation:** Automatic validation for Int, Float, and String values with error feedback.
 - **Virtualized List (v3.1):** Smooth scrolling even with thousands of entries.
+- **UPM Distribution (v3.2):** Install from the package-only Git tag or a checksummed `.tgz`; declared dependencies are resolved automatically.
 - **Extensible Architecture:** Easily extendable to support additional platforms or functionalities.
 
 ### UI Viewer Features
@@ -68,7 +83,7 @@ The PlayerPrefsRuntime Tool includes a comprehensive visual UI viewer that provi
 - Alphabetical ordering using ordinal comparison
 
 **Compact Header**
-- "Tools" button next to the close button shows/hides the action bar (Add / Delete All / Export / Import)
+- "Tools" button next to the close button shows/hides the action bar (Add / Export / Import / Delete All)
   and the type filter bar
 - Those bars are hidden by default; the header shrinks and the entry list gets the space back
 - The button stays highlighted while the bars are shown
@@ -76,7 +91,7 @@ The PlayerPrefsRuntime Tool includes a comprehensive visual UI viewer that provi
 **Visual Design & Theming**
 - Dark theme with accent colors (blues, cyans)
 - Alternating even/odd row colors for readability
-- Color-coded type badges (Int, String, Float)
+- Type badges (Int, String, Float)
 - Safe area support for mobile devices
 
 **Interactive Features**
@@ -84,7 +99,7 @@ The PlayerPrefsRuntime Tool includes a comprehensive visual UI viewer that provi
 - Toggle edit mode with the "Edit" button
 - Modify Int, Float, and String values directly
 - Save changes with the "Save" button
-- Delete entries with the "Delete" button
+- Delete entries with the "Remove" button
 - Real-time validation with error messages
 - Automatic UI refresh after saving or deleting
 - Close button to hide the viewer and clean up resources
@@ -96,8 +111,8 @@ The PlayerPrefsRuntime Tool includes a comprehensive visual UI viewer that provi
 - The tool is compiled conditionally behind the `PLAYER_PREFS_RUNTIME_TOOL` define constraint (see `PlayerPrefsRuntime.asmdef`). If the define isn't set, the API won't exist in your project.
 - Windows reads `PlayerPrefs` from the registry (`HKCU\Software\{company}\{product}` in player, and `HKCU\Software\Unity\UnityEditor\{company}\{product}` in editor) and strips Unity's hashed suffix from keys (e.g. `_h123`). Returned values are best-effort decoded and may include `int`, `long`, `float`, `string`, or `byte[]`.
 - Android reads SharedPreferences from `${Application.identifier}.v2.playerprefs` and supports `int`, `float`, and `string` (other types are stringified).
-- iOS exports only `NSString`/`NSNumber` values from `NSUserDefaults` (other types are skipped). Because the current native bridge cannot report how many values it filtered, `TryDeleteAll()` safely returns `false` on iOS rather than claiming that its backup is complete.
-- macOS runtime reads `~/Library/Preferences/<bundleId>.plist` and serializes it to JSON; non-JSON plist types can cause an empty result. macOS Editor parsing supports XML and binary plists (via `plutil`).
+- **iOS** reads strings and finite numbers from UserDefaults. The merged domain cannot prove ownership of every key, so guarded Delete All remains disabled.
+- **macOS** reads the application’s UserDefaults domain at runtime without a 1 MiB JSON cutoff. The Editor reads XML and binary plist files. A recently saved change may reach the file later.
 - WebGL reads the binary PlayerPrefs file from the Emscripten `/idbfs` mount (no JavaScript plugin needed). If the file is damaged or the format diverges, ordinary reads return the safely parsed prefix (possibly empty) with a warning, while `TryDeleteAll()` cancels because the snapshot is incomplete. Don't forget to add `PLAYER_PREFS_RUNTIME_TOOL` to the WebGL define symbols.
 
 ### Platform Support Details
@@ -122,7 +137,7 @@ The PlayerPrefsRuntime Tool includes a comprehensive visual UI viewer that provi
 **iOS/macOS:**
 - Native JSON export via P/Invoke (`PlayerPrefsRuntimePlugin.mm`)
 - Native plugins located in `Assets/DmytroUdovychenko/PlayerPrefsRuntimeTool/Plugins/iOS/` and `Plugins/macOS/`
-- iOS exports only strings/numbers from UserDefaults; macOS runtime depends on plist values being JSON-serializable
+- Both bridges keep readable entries when they encounter unsupported values. An incomplete snapshot or native allocation failure blocks Delete All.
 
 **Windows:**
 - Registry-based access at `Software\{company}\{product}`
@@ -135,13 +150,26 @@ The PlayerPrefsRuntime Tool includes a comprehensive visual UI viewer that provi
 - Null safety: Graceful handling of missing or corrupted data
 
 ---
+## What's New in Version 3.3
+
+- Inspect values in read-only mode, filter by type and sort numeric values.
+- Review import counts before applying changes and retrieve the backup path after import.
+- Read current macOS preferences without a fixed 1 MiB buffer and keep saved data out of native Apple logs.
+
+## What's New in Version 3.2
+
+- **Unity Package Manager distribution:** install from the package-only `v3.2.0` Git tag or the checksummed release tarball.
+- **Unified release line:** the UPM package now includes the latest Viewer, Editor, Windows Registry, and PlayMode-test fixes from `main`.
+- **Reproducible documentation:** package-local Markdown and the bundled PDF manual are generated and versioned together with the release.
+
+---
 ## What's New in Version 3.1
 
 - **Add Entry:** "+ Add" button creates new Int/Float/String entries with validation and a two-step overwrite guard for existing keys.
 - **Delete All:** One button wipes all PlayerPrefs — with a confirmation dialog and a verified complete JSON backup in `Application.persistentDataPath`. Enumeration errors, dropped keys and unsupported values cancel deletion; a verified empty store is treated as a successful no-op. Single-entry Remove now also asks for confirmation.
 - **Export / Import:** Export everything to a versioned, typed JSON document (clipboard + file); paste it back on any platform via the Import dialog with per-key error reporting.
 - **Public mutation API:** `PlayerPrefsRuntime.SetInt/SetFloat/SetString/DeleteKey/DeleteAll/TryDeleteAll/ExportToJson/ImportFromJson`, the `Version` constant and the `OnEntryChanged` event for reacting to edits in game code.
-- **Editor Window:** `Tools > PlayerPrefs Runtime Viewer` works without Play Mode: search, sort, edit, add, delete, export/import.
+- **Editor Window:** `Tools > PlayerPrefs Runtime Viewer > Open Viewer` works without Play Mode: search, sort, edit, add, delete, export/import.
 - **WebGL support:** the viewer now enumerates PlayerPrefs on WebGL builds.
 - **Device gesture:** opt-in 3-finger hold (2s) opens the viewer — `PlayerPrefsRuntime.EnableGestureTrigger()`.
 - **JSON pretty-print:** JSON string values are displayed formatted in the entry dialog; "Copy Value" copies the raw value.
@@ -180,9 +208,19 @@ This makes it easy to test different values, fix corrupted data, or manage playe
 **Option A (recommended):** Get from Unity Asset Store:
 - [PlayerPrefs Runtime Tool with Viewer](https://assetstore.unity.com/packages/tools/utilities/playerprefs-runtime-tool-with-viewer-304550)
 
-**Option B:** Download [`PlayerPrefsRuntimeTool-3.1.0.unitypackage`](https://github.com/Udovychenko-Dmytro/PlayerPrefs-Runtime-Tool/releases/download/3.1.0/PlayerPrefsRuntimeTool-3.1.0.unitypackage) from the [latest release](https://github.com/Udovychenko-Dmytro/PlayerPrefs-Runtime-Tool/releases/latest) and import it via `Assets > Import Package > Custom Package`.
+**Option B (UPM Git):** In `Window > Package Manager`, choose `+ > Add package from git URL...` and enter:
 
-**Option C:** Clone the repository and copy `Assets/DmytroUdovychenko/PlayerPrefsRuntimeTool` into your Unity project:
+```text
+https://github.com/Udovychenko-Dmytro/PlayerPrefs-Runtime-Tool.git#v3.3.0
+```
+
+Once published, the `v3.3.0` tag will contain only the UPM package at its repository root.
+
+**Option C (UPM tarball):** Download [`com.dmytroudovychenko.playerprefs-runtime-tool-3.3.0.tgz`](https://github.com/Udovychenko-Dmytro/PlayerPrefs-Runtime-Tool/releases/download/v3.3.0/com.dmytroudovychenko.playerprefs-runtime-tool-3.3.0.tgz) and [`SHA256SUMS`](https://github.com/Udovychenko-Dmytro/PlayerPrefs-Runtime-Tool/releases/download/v3.3.0/SHA256SUMS), verify the checksum, then choose `+ > Add package from tarball...`.
+
+**Option D (`.unitypackage`):** Download [`PlayerPrefsRuntimeTool-3.3.0.unitypackage`](https://github.com/Udovychenko-Dmytro/PlayerPrefs-Runtime-Tool/releases/download/3.3.0/PlayerPrefsRuntimeTool-3.3.0.unitypackage) and import it via `Assets > Import Package > Custom Package`.
+
+**Option E:** Clone the repository and copy `Assets/DmytroUdovychenko/PlayerPrefsRuntimeTool` into your Unity project:
 
 ```bash
 git clone https://github.com/Udovychenko-Dmytro/PlayerPrefs-Runtime-Tool.git
@@ -207,7 +245,7 @@ The UI Viewer is automatically configured and requires no additional setup. Howe
 - Control colors: `ControlNormalColor`, `CloseButtonNormalColor`
 
 **Layout Customization:**
-- Row dimensions: `RowMinHeight`, `RowSpacing`, `RowPaddingHorizontal`
+- Row dimensions: `RowFixedHeight`, `RowSpacing`, `RowPaddingHorizontal`
 - Font sizes: `NameFontSize`, `ValueFontSize`, `BadgeFontSize`
 - Text limits: `MaxNameTextLength`, `MaxValueTextLength`
 
@@ -225,7 +263,9 @@ The UI Viewer automatically creates required components (Event System, Canvas) i
 ```csharp
 using System.Collections.Generic;
 using UnityEngine;
+#if PLAYER_PREFS_RUNTIME_TOOL
 using DmytroUdovychenko.PlayerPrefsRuntimeTool;
+#endif
 
 public class PlayerPrefsRuntimeExample : MonoBehaviour
 {
@@ -241,10 +281,9 @@ public class PlayerPrefsRuntimeExample : MonoBehaviour
         // Retrieve all PlayerPrefs as Dictionary<key, value>
         Dictionary<string, object> allPrefs = PlayerPrefsRuntime.GetAllPlayerPrefs();
 
-        // Log all PlayerPrefs to console
+        // Inspect the count without dumping the data
         Debug.Log($"Found {allPrefs.Count} PlayerPrefs entries");
-        PlayerPrefsRuntime.LogAllPlayerPrefs();
-        
+
         // Show the interactive UI viewer
         PlayerPrefsRuntime.ShowAllPlayerPrefs();
 
@@ -253,7 +292,7 @@ public class PlayerPrefsRuntimeExample : MonoBehaviour
         // 2. Click "Edit" button to enter edit mode
         // 3. Modify the value in the input field
         // 4. Click "Save" to apply changes
-        // 5. Click "Delete" to remove the entry
+        // 5. Click "Remove" to remove the entry
 #endif
     }
 }
@@ -269,7 +308,7 @@ The included demo scene (`Assets/DmytroUdovychenko/PlayerPrefsRuntimeTool/Demo/D
 - Special cases: JSON data, keys with special characters and Unicode
 
 **Interactive Demo**
-- Press **"P" key** to toggle the viewer (close via the **X** button)
+- Press **"P" key** to open the viewer (close via the **X** button)
 - On-screen demo buttons: **Show Viewer / Log All / Reset Demo Data** (works on devices)
 - **3-finger hold (2s)** opens the viewer on touch devices (gesture is enabled by the demo)
 - Automatically shows viewer after 1s delay on start
@@ -278,7 +317,7 @@ The included demo scene (`Assets/DmytroUdovychenko/PlayerPrefsRuntimeTool/Demo/D
 
 **Key Demo Features**
 - Full Unicode support (Cyrillic, Japanese, special characters)
-- Large dataset performance (100+ entries)
+- Large string values (100 lines)
 - Cross-platform data consistency
 - Search and sorting with diverse data types
 - Live editing and validation
@@ -299,9 +338,12 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 |--------|-------------|
 | `PlayerPrefsRuntime.GetAllPlayerPrefs()` | Returns `Dictionary<string, object>` with all PlayerPrefs |
 | `PlayerPrefsRuntime.LogAllPlayerPrefs()` | Logs all entries to Unity Console |
+| `PlayerPrefsRuntime.SetReadOnly(bool)` | Block or allow tool writes for this session |
+| `PlayerPrefsRuntime.IsReadOnly` | Read the global restriction |
+| `PlayerPrefsRuntime.ShowAllPlayerPrefs(filter)` | Open the viewer with an initial search |
 | `PlayerPrefsRuntime.ShowAllPlayerPrefs()` | Shows the interactive UI viewer |
 | `PlayerPrefsRuntime.IsVisible` | Returns `true` if the UI viewer is currently visible |
-| `PlayerPrefsRuntime.Version` | Package version constant (e.g. `"3.1.0"`) |
+| `PlayerPrefsRuntime.Version` | Package version constant (e.g. `"3.3.0"`) |
 | `PlayerPrefsRuntime.SetInt/SetFloat/SetString(key, value)` | Sets a value and saves immediately |
 | `PlayerPrefsRuntime.DeleteKey(key)` | Deletes a single entry and saves |
 | `PlayerPrefsRuntime.DeleteAll()` | Deletes ALL entries only after a complete JSON backup succeeds |

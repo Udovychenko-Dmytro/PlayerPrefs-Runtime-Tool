@@ -196,6 +196,22 @@ namespace DmytroUdovychenko.PlayerPrefsRuntimeTool.Tests
             Assert.That(message, Is.Not.Null.And.Not.Empty);
             Assert.That(message, Does.Contain(length.ToString()));
         }
+
+        [Test]
+        public void FormatForDisplay_LeavesDuplicateKeysVisibleAndDateStringsUnchanged()
+        {
+            const string duplicate = "{\"x\":1,\"x\":2}";
+            Assert.That(PlayerPrefsRuntimeValueDisplay.FormatForDisplay(duplicate), Is.EqualTo(duplicate));
+            const string date = "2026-12-01T12:13:14.012-05:00";
+            Assert.That(PlayerPrefsRuntimeValueDisplay.FormatForDisplay("[\"" + date + "\"]"), Does.Contain(date));
+        }
+
+        [Test]
+        public void FormatForDisplay_TruncatesBeforeSurrogatePair()
+        {
+            string result = PlayerPrefsRuntimeValueDisplay.FormatForDisplay(new string('a', MaxLen - 1) + "\U0001F642");
+            Assert.That(char.IsSurrogate(result[MaxLen - 1]), Is.False);
+        }
     }
 }
 #endif
